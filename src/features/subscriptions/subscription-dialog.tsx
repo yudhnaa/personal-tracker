@@ -12,12 +12,13 @@ import { todayIso } from "../../lib/date";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import type { BillingCycle, Subscription, SubscriptionDraft } from "./use-subscriptions";
-import { ReminderSettingsInline } from "../notifications/reminder-settings-dialog";
+import { ReminderSettingsFields, ReminderSettingsInline } from "../notifications/reminder-settings-dialog";
+import { defaultReminderSettings, type ReminderSettings } from "../notifications/reminder-settings";
 
 type SubscriptionDialogProps = {
   open: boolean;
   onClose: () => void;
-  onSubmit: (draft: SubscriptionDraft) => Promise<void>;
+  onSubmit: (draft: SubscriptionDraft, reminder: ReminderSettings) => Promise<"saved" | "partial" | "failed">;
   initial?: Subscription | null;
 };
 
@@ -62,6 +63,10 @@ function SubscriptionDialogForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
+  const [reminder, setReminder] = useState<ReminderSettings>(() =>
+    defaultReminderSettings("subscription", initial?.id ?? "new"),
+  );
   const locale = useLocale();
   const t = messages[locale].features.subscriptions.dialog;
 
@@ -70,12 +75,18 @@ function SubscriptionDialogForm({
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({
+      const result = await onSubmit({
         ...draft,
         name: draft.name.trim(),
         lastPaymentDate: draft.lastPaymentDate || null,
-      });
-      onClose();
+      }, reminder);
+      if (result === "saved") onClose();
+      else if (result === "partial") {
+        setCreated(true);
+        setError(locale === "vi"
+          ? "Gói đã được tạo, nhưng chưa lưu được nhắc nhở. Đóng cửa sổ này, mở gói vừa tạo và thử lại trong phần Nhắc nhở."
+          : "The subscription was created, but its reminder could not be saved. Close this form, open the new subscription, and retry from its Reminder section.");
+      } else setError(t.saveError);
     } catch {
       setError(t.saveError);
     } finally {
@@ -170,10 +181,11 @@ function SubscriptionDialogForm({
             }}
           />
         ) : (
-          <div className="rounded-[var(--radius-inner)] border border-dashed border-surface-muted bg-surface-muted/50 px-3.5 py-3 text-xs leading-relaxed text-ink-faint">
-            {locale === "vi"
-              ? "Subscription mới sẽ dùng mặc định: email + push trước 3 ngày. Sau khi tạo, bạn có thể chỉnh ngay trong màn hình Edit."
-              : "New subscriptions use the default: email + push 3 days before. You can customize it from Edit after creating it."}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              {locale === "vi" ? "Nhắc nhở" : "Reminder"}
+            </p>
+            <ReminderSettingsFields settings={reminder} onChange={setReminder} />
           </div>
         )}
 
@@ -182,7 +194,7 @@ function SubscriptionDialogForm({
         <button
           type="button"
           onClick={submit}
-          disabled={saving}
+          disabled={saving || created}
           className="w-full rounded-full bg-btn py-2.5 text-sm font-semibold text-btn-ink transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {saving ? t.saving : t.save}

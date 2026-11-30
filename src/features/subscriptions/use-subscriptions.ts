@@ -24,11 +24,13 @@ export function useSubscriptions() {
   );
 
   async function addSubscription(draft: SubscriptionDraft) {
+    const existingIds = new Set(subscriptions.map((item) => item.id));
     const next = await apiJson<Subscription[]>("/api/v1/subscriptions", {
       method: "POST",
       body: JSON.stringify(draft),
     });
     setData(sortSubscriptions(next));
+    return next.find((item) => !existingIds.has(item.id)) ?? null;
   }
 
   async function updateSubscription(id: string, draft: SubscriptionDraft) {

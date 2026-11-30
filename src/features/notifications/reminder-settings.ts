@@ -114,6 +114,28 @@ export function updateReminderSettings(
   });
 }
 
+export async function persistCreatedReminder(
+  settings: ReminderSettings,
+  itemId: string,
+  eventIdentity?: EventReminderIdentity,
+) {
+  const patch: ReminderSettingsPatch = settings.itemType === "subscription"
+    ? {
+        enabled: settings.enabled,
+        emailEnabled: settings.emailEnabled,
+        pushEnabled: settings.pushEnabled,
+        leadDays: settings.leadDays,
+      }
+    : settings.itemType === "todo" || settings.itemType === "event"
+      ? { enabled: settings.enabled, offsetMinutes: settings.offsetMinutes }
+      : {
+          enabled: settings.enabled,
+          reminderTime: settings.reminderTime,
+          activeDays: settings.activeDays,
+        };
+  return updateReminderSettings(settings.itemType, itemId, patch, eventIdentity);
+}
+
 function reminderPath(
   itemType: ReminderItemType,
   itemId: string,

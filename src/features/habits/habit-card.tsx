@@ -7,7 +7,8 @@ import { todayIso } from "../../lib/date";
 import { currentStreak, currentWeekDays, useHabits, type Habit } from "./use-habits";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
-import { ReminderSettingsInline, type ReminderTarget } from "../notifications/reminder-settings-dialog";
+import { ReminderSettingsFields, ReminderSettingsInline, type ReminderTarget } from "../notifications/reminder-settings-dialog";
+import { defaultReminderSettings, persistCreatedReminder } from "../notifications/reminder-settings";
 
 /** Daily habit tracker: check off today, streak badge, weekly M-T-W-T-F-S-S calendar row. */
 export function HabitCard({
@@ -23,18 +24,35 @@ export function HabitCard({
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [partialSaveError, setPartialSaveError] = useState(false);
+  const [createReminder, setCreateReminder] = useState(() => defaultReminderSettings("habit", "new"));
   const [reminderTarget, setReminderTarget] = useState<ReminderTarget | null>(null);
   const locale = useLocale();
   const t = messages[locale].features.habits;
 
   async function submit() {
     if (saving || !draft.trim()) return;
+    if (createReminder.enabled && createReminder.activeDays.length === 0) {
+      setSaveError(true);
+      return;
+    }
     setSaving(true);
     setSaveError(false);
+    setPartialSaveError(false);
     try {
       const saved = await addHabit(draft);
-      if (saved) setDraft("");
-      else setSaveError(true);
+      if (!saved) {
+        setSaveError(true);
+        return;
+      }
+      setDraft("");
+      try {
+        await persistCreatedReminder(createReminder, saved.id);
+        setCreateReminder(defaultReminderSettings("habit", "new"));
+      } catch {
+        setPartialSaveError(true);
+        setReminderTarget({ itemType: "habit", itemId: saved.id, label: saved.name });
+      }
     } catch {
       setSaveError(true);
     } finally {
@@ -109,7 +127,26 @@ export function HabitCard({
               <Plus size={14} strokeWidth={2.2} />
             </button>
           </div>
+          <div className="mt-2 space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              {locale === "vi" ? "Nhắc nhở" : "Reminder"}
+            </p>
+            <ReminderSettingsFields
+              settings={createReminder}
+              onChange={setCreateReminder}
+              error={createReminder.enabled && createReminder.activeDays.length === 0
+                ? (locale === "vi" ? "Chọn ít nhất một ngày hoạt động." : "Select at least one active day.")
+                : null}
+            />
+          </div>
           {saveError ? <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{t.saveError}</p> : null}
+          {partialSaveError ? (
+            <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+              {locale === "vi"
+                ? "Thói quen đã được tạo, nhưng chưa lưu được nhắc nhở. Hãy thử lại trong phần Nhắc của thói quen vừa tạo."
+                : "The habit was created, but its reminder could not be saved. Retry in the new habit's Reminder section."}
+            </p>
+          ) : null}
         </form>
       </div>
     </BentoCard>

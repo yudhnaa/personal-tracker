@@ -16,10 +16,11 @@ export function useHabits() {
     [],
   );
 
-  async function addHabit(name: string): Promise<boolean> {
+  async function addHabit(name: string): Promise<Habit | null> {
     const clean = name.trim();
-    if (!clean) return false;
+    if (!clean) return null;
     try {
+      const existingIds = new Set(habits.map((habit) => habit.id));
       const next = await commit(
         apiJson<Habit[]>("/api/v1/habits", {
           method: "POST",
@@ -27,9 +28,9 @@ export function useHabits() {
         }),
       );
       setHabits(next);
-      return true;
+      return next.find((habit) => !existingIds.has(habit.id)) ?? null;
     } catch {
-      return false;
+      return null;
     }
   }
 

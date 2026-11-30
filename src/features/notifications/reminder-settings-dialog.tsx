@@ -91,7 +91,7 @@ export function ReminderSettingsInline({
     if (loading || saveStatus !== "saving") return;
     if (currentSettings.itemType === "habit" && currentSettings.activeDays.length === 0) return;
 
-    const patch = patchFor(currentSettings);
+    const patch = reminderSettingsPatch(currentSettings);
     const signature = JSON.stringify(patch);
     if (signature === lastPersistedRef.current) return;
 
@@ -141,38 +141,84 @@ export function ReminderSettingsInline({
   }
 
   return (
+    <ReminderSettingsFields
+      settings={currentSettings}
+      onChange={changeSettings}
+      disabled={loading}
+      error={error}
+      status={loading ? "loading" : saveStatus}
+      className={className}
+    />
+  );
+}
+
+export function ReminderSettingsFields({
+  settings,
+  onChange,
+  disabled = false,
+  error,
+  status = "idle",
+  className,
+}: {
+  settings: ReminderSettings;
+  onChange: (settings: ReminderSettings) => void;
+  disabled?: boolean;
+  error?: string | null;
+  status?: "idle" | "loading" | "saving" | "saved";
+  className?: string;
+}) {
+  const locale = useLocale();
+  const vi = locale === "vi";
+  const changeSettings = (next: ReminderSettings) => {
+    if (!disabled) onChange(next);
+  };
+
+  return (
     <section
       data-reminder-editor="inline"
+      data-reminder-fields="controlled"
       className={cn(
         "rounded-[var(--radius-inner)] border border-surface-muted bg-surface px-2.5 py-2",
+        disabled && "opacity-70",
         className,
       )}
     >
       <div className="space-y-2">
           <ToggleRow
             label={vi ? "Bật nhắc nhở" : "Reminder enabled"}
-            checked={currentSettings.enabled}
-            onChange={(enabled) => changeSettings({ ...currentSettings, enabled })}
+            checked={settings.enabled}
+            onChange={(enabled) => changeSettings({ ...settings, enabled })}
           />
 
-          {currentSettings.enabled && currentSettings.itemType === "subscription" ? (
+          {settings.enabled && settings.itemType !== "subscription" ? (
+            <div className="flex min-h-8 items-center justify-between gap-2 px-0.5 text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                {vi ? "Kênh" : "Channel"}
+              </span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-300">
+                {vi ? "Thông báo đẩy" : "Push notification"}
+              </span>
+            </div>
+          ) : null}
+
+          {settings.enabled && settings.itemType === "subscription" ? (
             <>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 <ToggleRow
                   label="Email"
-                  checked={currentSettings.emailEnabled}
-                  onChange={(emailEnabled) => changeSettings({ ...currentSettings, emailEnabled })}
+                  checked={settings.emailEnabled}
+                  onChange={(emailEnabled) => changeSettings({ ...settings, emailEnabled })}
                 />
                 <ToggleRow
                   label={vi ? "Thông báo đẩy" : "Push notification"}
-                  checked={currentSettings.pushEnabled}
-                  onChange={(pushEnabled) => changeSettings({ ...currentSettings, pushEnabled })}
+                  checked={settings.pushEnabled}
+                  onChange={(pushEnabled) => changeSettings({ ...settings, pushEnabled })}
                 />
               </div>
               <SelectField
                 label={vi ? "Gửi trước ngày gia hạn" : "Send before renewal"}
-                value={String(currentSettings.leadDays ?? 3)}
-                onChange={(value) => changeSettings({ ...currentSettings, leadDays: Number(value) })}
+                value={String(settings.leadDays ?? 3)}
+                onChange={(value) => changeSettings({ ...settings, leadDays: Number(value) })}
                 options={SUBSCRIPTION_LEAD_DAYS.map((days) => ({
                   value: String(days),
                   label: leadLabel(days, vi),
@@ -181,11 +227,11 @@ export function ReminderSettingsInline({
             </>
           ) : null}
 
-          {currentSettings.enabled && (currentSettings.itemType === "todo" || currentSettings.itemType === "event") ? (
+          {settings.enabled && (settings.itemType === "todo" || settings.itemType === "event") ? (
             <SelectField
               label={vi ? "Gửi trước thời gian bắt đầu/đến hạn" : "Send before start/due time"}
-              value={String(currentSettings.offsetMinutes ?? 10)}
-              onChange={(value) => changeSettings({ ...currentSettings, offsetMinutes: Number(value) })}
+              value={String(settings.offsetMinutes ?? 10)}
+              onChange={(value) => changeSettings({ ...settings, offsetMinutes: Number(value) })}
               options={TODO_OFFSETS.map((minutes) => ({
                 value: String(minutes),
                 label: offsetLabel(minutes, vi),
@@ -193,7 +239,7 @@ export function ReminderSettingsInline({
             />
           ) : null}
 
-          {currentSettings.enabled && currentSettings.itemType === "habit" ? (
+          {settings.enabled && settings.itemType === "habit" ? (
             <div className="space-y-2">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -201,8 +247,8 @@ export function ReminderSettingsInline({
                 </span>
                 <input
                   type="time"
-                  value={currentSettings.reminderTime ?? "08:00"}
-                  onChange={(event) => changeSettings({ ...currentSettings, reminderTime: event.target.value })}
+                  value={settings.reminderTime ?? "08:00"}
+                  onChange={(event) => changeSettings({ ...settings, reminderTime: event.target.value })}
                   className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </label>
@@ -212,13 +258,13 @@ export function ReminderSettingsInline({
                 </p>
                 <div className="grid grid-cols-7 gap-1">
                   {REMINDER_DAYS.map((day, index) => {
-                    const selected = currentSettings.activeDays.includes(day);
+                    const selected = settings.activeDays.includes(day);
                     return (
                       <button
                         key={day}
                         type="button"
                         aria-pressed={selected}
-                        onClick={() => changeSettings({ ...currentSettings, activeDays: toggleDay(currentSettings.activeDays, day) })}
+                        onClick={() => changeSettings({ ...settings, activeDays: toggleDay(settings.activeDays, day) })}
                         className={cn(
                           "h-8 rounded-md text-xs font-semibold transition-colors",
                           selected
@@ -237,19 +283,19 @@ export function ReminderSettingsInline({
 
           {error ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p> : null}
 
-          {loading || saveStatus !== "idle" ? (
+          {status !== "idle" ? (
             <div aria-live="polite" className="flex items-center justify-end gap-1 text-[11px] text-ink-faint">
-              {loading ? (
+              {status === "loading" ? (
                 <>
                   <Loader2 size={13} className="animate-spin" />
                   {vi ? "Đang tải…" : "Loading…"}
                 </>
-              ) : saveStatus === "saving" ? (
+              ) : status === "saving" ? (
                 <>
                   <Loader2 size={13} className="animate-spin" />
                   {vi ? "Đang tự động lưu…" : "Auto-saving…"}
                 </>
-              ) : saveStatus === "saved" ? (
+              ) : status === "saved" ? (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                   <Check size={13} />
                   {vi ? "Đã tự động lưu" : "Auto-saved"}
@@ -285,7 +331,7 @@ function SelectField({ label, value, onChange, options }: { label: string; value
   );
 }
 
-function patchFor(settings: ReminderSettings): ReminderSettingsPatch {
+export function reminderSettingsPatch(settings: ReminderSettings): ReminderSettingsPatch {
   if (settings.itemType === "subscription") {
     return {
       enabled: settings.enabled,
@@ -309,7 +355,7 @@ function toggleDay(days: ReminderDay[], day: ReminderDay) {
 }
 
 function settingsSignature(settings: ReminderSettings) {
-  return JSON.stringify(patchFor(settings));
+  return JSON.stringify(reminderSettingsPatch(settings));
 }
 
 function leadLabel(days: number, vi: boolean) {

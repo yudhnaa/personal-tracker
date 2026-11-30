@@ -18,7 +18,13 @@ async function importWithApiStub(relativePath) {
     writeFile(join(directory, "module.mjs"), compiled),
     writeFile(join(directory, "api-client.mjs"), `
       export const calls = [];
-      export async function apiJson(path, init) { calls.push({ path, init }); return {}; }
+      export let failure = null;
+      export function failNext(error) { failure = error; }
+      export async function apiJson(path, init) {
+        calls.push({ path, init });
+        if (failure) { const error = failure; failure = null; throw error; }
+        return {};
+      }
     `),
   ]);
   return {
@@ -51,6 +57,30 @@ test("approved reminder defaults and options stay aligned with the backend contr
     api.calls[0].path,
     "/api/v1/reminders/event/by-google-id?connectionId=connection-1&calendarId=primary&eventId=google-event-1",
   );
+});
+
+test("created-item reminders persist D4 drafts and expose persistence failures", async () => {
+  const { module, api } = await importWithApiStub("../src/features/notifications/reminder-settings.ts");
+  const disabled = { ...module.defaultReminderSettings("todo", "new"), enabled: false, offsetMinutes: 30 };
+
+  await module.persistCreatedReminder(disabled, "todo-created");
+  assert.equal(api.calls[0].path, "/api/v1/reminders/todo/todo-created");
+  assert.deepEqual(JSON.parse(api.calls[0].init.body), { enabled: false, offsetMinutes: 30 });
+
+  const event = { ...module.defaultReminderSettings("event", "new"), offsetMinutes: 15 };
+  await module.persistCreatedReminder(event, "google-event-created", {
+    connectionId: "connection-1",
+    calendarId: "primary",
+    eventId: "google-event-created",
+  });
+  assert.match(api.calls[1].path, /reminders\/event\/by-google-id/);
+  assert.deepEqual(JSON.parse(api.calls[1].init.body), { enabled: true, offsetMinutes: 15 });
+
+  api.failNext(new Error("reminder unavailable"));
+  await assert.rejects(() => module.persistCreatedReminder(
+    module.defaultReminderSettings("subscription", "new"),
+    "subscription-created",
+  ), /reminder unavailable/);
 });
 
 test("one stable browser device id is registered and only that device is deactivated", async () => {
@@ -116,6 +146,29 @@ test("reminder timing controls are inline in each primary edit surface", async (
   assert.doesNotMatch(reminderEditor, /px-3\.5 py-3\.5|min-h-5 items-center justify-end/);
   assert.doesNotMatch(`${habit}\n${subscription}\n${taskDetail}`, /ReminderSettingsDialog/);
   assert.match(notificationSettings, /Thời gian gửi được đặt riêng cho từng mục/);
+});
+
+test("all create surfaces expose controlled reminder choices and partial-save recovery", async () => {
+  const [taskDialog, todoCard, habitCard, subscriptionDialog, subscriptionCard, fields] = await Promise.all([
+    readFile(new URL("../src/features/todo/task-dialog.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/todo/todo-card.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/habits/habit-card.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/subscriptions/subscription-dialog.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/subscriptions/subscription-card.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/notifications/reminder-settings-dialog.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(fields, /data-reminder-fields="controlled"/);
+  assert.match(taskDialog, /Personal Tracker reminder/);
+  assert.match(taskDialog, /Google Calendar reminder/);
+  assert.match(taskDialog, /defaultReminderSettings\(defaultType === "event" \? "event" : "todo", "new"\)/);
+  assert.match(habitCard, /defaultReminderSettings\("habit", "new"\)/);
+  assert.match(subscriptionDialog, /defaultReminderSettings\("subscription", initial\?\.id \?\? "new"\)/);
+  assert.match(`${todoCard}\n${habitCard}\n${subscriptionCard}`, /persistCreatedReminder/);
+  assert.match(todoCard, /return "partial"/);
+  assert.match(subscriptionCard, /return "partial"/);
+  assert.match(habitCard, /The habit was created, but its reminder could not be saved/);
+  assert.doesNotMatch(`${taskDialog}\n${habitCard}\n${subscriptionDialog}`, /Notification\.requestPermission/);
 });
 
 test("service worker displays background messages and constrains click navigation to this origin", async () => {

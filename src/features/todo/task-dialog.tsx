@@ -12,6 +12,9 @@ import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import { preferredGoogleCalendar, rememberGoogleCalendar } from "../google-calendar/recent-calendar";
 import type { GoogleCalendarListItem } from "../google-calendar/types";
+import type { GoogleCalendarEventReminders } from "../google-calendar/types";
+import { ReminderSettingsFields } from "../notifications/reminder-settings-dialog";
+import { defaultReminderSettings, type ReminderSettings } from "../notifications/reminder-settings";
 
 export type ItemType = "task" | "event";
 
@@ -31,7 +34,11 @@ type ItemDialogProps = {
   googleCalendarConnected?: boolean;
   googleCalendars?: GoogleCalendarListItem[];
   onClose: () => void;
-  onSubmit: (draft: ItemDialogDraft) => Promise<boolean>;
+  onSubmit: (
+    draft: ItemDialogDraft,
+    reminder: ReminderSettings,
+    googleReminder: GoogleCalendarEventReminders | null,
+  ) => Promise<"saved" | "partial" | "failed">;
 };
 
 const EMPTY: ItemDialogDraft = {
@@ -118,6 +125,11 @@ function TaskDialogForm({
   });
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
+  const [reminder, setReminder] = useState<ReminderSettings>(() =>
+    defaultReminderSettings(defaultType === "event" ? "event" : "todo", "new"),
+  );
+  const [googleReminderValue, setGoogleReminderValue] = useState("default");
 
   async function submit() {
     if (saving || !draft.title.trim()) return;
@@ -133,18 +145,23 @@ function TaskDialogForm({
     setSubmitError(null);
     const normalizedDraft = draft.allDay ? draft : normalizeDraftTimedRange(draft, draft, false, false);
     try {
-      const saved = await onSubmit({
+      const result = await onSubmit({
         ...normalizedDraft,
         title: normalizedDraft.title.trim(),
         googleCalendarConnectionId: (normalizedDraft.startAt || normalizedDraft.dueDate || normalizedDraft.type === "event") ? normalizedDraft.googleCalendarConnectionId : undefined,
         googleCalendarAccountId: (normalizedDraft.startAt || normalizedDraft.dueDate || normalizedDraft.type === "event") ? selectedCalendar?.googleAccountId ?? normalizedDraft.googleCalendarAccountId : undefined,
         googleCalendarId: (normalizedDraft.startAt || normalizedDraft.dueDate || normalizedDraft.type === "event") ? normalizedDraft.googleCalendarId : undefined,
-      });
-      if (saved) {
+      }, reminder, googleReminder(googleReminderValue));
+      if (result === "saved") {
         if (selectedCalendar) rememberGoogleCalendar(selectedCalendar);
         onClose();
       }
-      else setSubmitError(t.dialog.saveError);
+      else if (result === "partial") {
+        setCreated(true);
+        setSubmitError(locale === "vi"
+          ? "Mục đã được tạo, nhưng chưa lưu được nhắc nhở. Đóng cửa sổ này, mở mục vừa tạo và thử lại trong phần Nhắc nhở."
+          : "The item was created, but its reminder could not be saved. Close this form, open the new item, and retry from its Reminder section.");
+      } else setSubmitError(t.dialog.saveError);
     } catch {
       setSubmitError(t.dialog.saveError);
     } finally {
@@ -154,11 +171,22 @@ function TaskDialogForm({
 
   const isEvent = draft.type === "event";
 
+  function changeType(type: ItemType) {
+    setDraft((d) => ({
+      ...d,
+      type,
+      googleCalendarConnectionId: type === "event" ? d.googleCalendarConnectionId || preferredCalendar?.connectionId || "" : d.googleCalendarConnectionId,
+      googleCalendarAccountId: type === "event" ? d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "" : d.googleCalendarAccountId,
+      googleCalendarId: type === "event" ? d.googleCalendarId || preferredCalendar?.id || "" : d.googleCalendarId,
+    }));
+    setReminder(defaultReminderSettings(type === "event" ? "event" : "todo", "new"));
+  }
+
   const typeToggle = (
     <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-full w-full border border-slate-200/60 dark:border-slate-700/60">
       <button
         type="button"
-        onClick={() => setDraft((d) => ({ ...d, type: "task" }))}
+        onClick={() => changeType("task")}
         className={cn(
           "flex-1 py-1 px-4 rounded-full text-xs font-semibold transition-all text-center",
           !isEvent
@@ -171,13 +199,7 @@ function TaskDialogForm({
       {googleCalendarConnected && (
         <button
           type="button"
-          onClick={() => setDraft((d) => ({
-            ...d,
-            type: "event",
-            googleCalendarConnectionId: d.googleCalendarConnectionId || preferredCalendar?.connectionId || "",
-            googleCalendarAccountId: d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "",
-            googleCalendarId: d.googleCalendarId || preferredCalendar?.id || "",
-          }))}
+          onClick={() => changeType("event")}
           className={cn(
             "flex-1 py-1 px-4 rounded-full text-xs font-medium transition-all text-center",
             isEvent
@@ -381,6 +403,39 @@ function TaskDialogForm({
           </div>
         ) : null}
 
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {locale === "vi" ? "Nhắc nhở Personal Tracker" : "Personal Tracker reminder"}
+          </p>
+          <ReminderSettingsFields settings={reminder} onChange={setReminder} />
+        </div>
+
+        {isEvent ? (
+          <div className="space-y-1.5 border-t border-surface-muted pt-3">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              {locale === "vi" ? "Nhắc nhở Google Calendar" : "Google Calendar reminder"}
+            </label>
+            <select
+              value={googleReminderValue}
+              onChange={(event) => setGoogleReminderValue(event.target.value)}
+              className="h-9 w-full rounded-md border border-surface-muted bg-surface-sunken px-2.5 text-xs text-ink"
+            >
+              <option value="default">{t.detail.reminderOptions.default}</option>
+              <option value="none">{t.detail.reminderOptions.none}</option>
+              <option value="10">{t.detail.reminderOptions.min10}</option>
+              <option value="15">{t.detail.reminderOptions.min15}</option>
+              <option value="30">{t.detail.reminderOptions.min30}</option>
+              <option value="60">{t.detail.reminderOptions.hour1}</option>
+              <option value="1440">{t.detail.reminderOptions.day1}</option>
+            </select>
+            <p className="text-xs text-ink-faint">
+              {locale === "vi"
+                ? "Được lưu trực tiếp trên Google Calendar, tách biệt với thông báo đẩy của Personal Tracker."
+                : "Saved directly to Google Calendar, separately from Personal Tracker push delivery."}
+            </p>
+          </div>
+        ) : null}
+
         {/* Location */}
         <div>
           <label className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
@@ -426,7 +481,7 @@ function TaskDialogForm({
         <div className="pt-2">
           <button
             type="submit"
-            disabled={saving || (isEvent && (!draft.googleCalendarConnectionId || !draft.googleCalendarId))}
+            disabled={saving || created || (isEvent && (!draft.googleCalendarConnectionId || !draft.googleCalendarId))}
             className="w-full h-11 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white active:scale-[0.99] text-white dark:text-slate-900 rounded-lg text-sm font-medium tracking-normal transition shadow-sm flex items-center justify-center cursor-pointer disabled:opacity-50"
           >
             {saving ? t.dialog.saving : isEvent ? t.dialog.submitEvent : t.dialog.submit}
@@ -435,6 +490,12 @@ function TaskDialogForm({
       </form>
     </Modal>
   );
+}
+
+function googleReminder(value: string): GoogleCalendarEventReminders | null {
+  if (value === "default") return { useDefault: true };
+  if (value === "none") return { useDefault: false, minutes: null };
+  return { useDefault: false, minutes: Number(value) };
 }
 
 function calendarSelectValue(connectionId?: string, calendarId?: string) {

@@ -13,6 +13,8 @@ import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import type { UseGoogleCalendarResult } from "../google-calendar/use-google-calendar";
 import type { GoogleCalendarEvent } from "../google-calendar/types";
+import type { GoogleCalendarEventReminders } from "../google-calendar/types";
+import { persistCreatedReminder, type ReminderSettings } from "../notifications/reminder-settings";
 
 type View = "board" | "calendar";
 const subscribeToHydration = () => () => undefined;
@@ -59,10 +61,22 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
     });
   }
 
-  async function handleCreateSubmit(draft: ItemDialogDraft) {
+  async function handleCreateSubmit(
+    draft: ItemDialogDraft,
+    reminder: ReminderSettings,
+    googleReminder: GoogleCalendarEventReminders | null,
+  ): Promise<"saved" | "partial" | "failed"> {
     const { type, ...taskDraft } = draft;
     if (type === "task") {
-      return Boolean(await addTask(taskDraft));
+      const created = await addTask(taskDraft);
+      if (!created) return "failed";
+      try {
+        await persistCreatedReminder(reminder, created.id);
+        return "saved";
+      } catch {
+        setDetailTaskId(created.id);
+        return "partial";
+      }
     } else {
       const created = await googleCalendar.createEvent({
         title: draft.title,
@@ -73,8 +87,20 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
         allDay: draft.allDay,
         connectionId: draft.googleCalendarConnectionId!,
         calendarId: draft.googleCalendarId!,
+        reminders: googleReminder,
       });
-      return Boolean(created);
+      if (!created) return "failed";
+      try {
+        await persistCreatedReminder(reminder, created.id, {
+          connectionId: created.connectionId,
+          calendarId: created.calendarId,
+          eventId: created.id,
+        });
+        return "saved";
+      } catch {
+        setDetailEvent(created);
+        return "partial";
+      }
     }
   }
 

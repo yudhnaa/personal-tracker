@@ -5,6 +5,7 @@ import { Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
+import { persistCreatedReminder, type ReminderSettings } from "../notifications/reminder-settings";
 import { SubscriptionDialog } from "./subscription-dialog";
 import {
   useSubscriptions,
@@ -60,11 +61,22 @@ export function SubscriptionCard({
     maximumFractionDigits: 0,
   }).format(monthlyTotal);
 
-  async function handleSubmit(draft: SubscriptionDraft) {
+  async function handleSubmit(
+    draft: SubscriptionDraft,
+    reminder: ReminderSettings,
+  ): Promise<"saved" | "partial" | "failed"> {
     if (editingSubscription) {
       await updateSubscription(editingSubscription.id, draft);
+      return "saved";
     } else {
-      await addSubscription(draft);
+      const created = await addSubscription(draft);
+      if (!created) return "failed";
+      try {
+        await persistCreatedReminder(reminder, created.id);
+        return "saved";
+      } catch {
+        return "partial";
+      }
     }
   }
 
