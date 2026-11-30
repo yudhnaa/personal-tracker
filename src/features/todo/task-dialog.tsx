@@ -10,6 +10,7 @@ import type { TaskDraft } from "./use-todos";
 import { ChevronDown } from "lucide-react";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
+import { preferredGoogleCalendar, rememberGoogleCalendar } from "../google-calendar/recent-calendar";
 import type { GoogleCalendarListItem } from "../google-calendar/types";
 
 export type ItemType = "task" | "event";
@@ -73,8 +74,11 @@ function TaskDialogForm({
     () => (googleCalendarConnected ? googleCalendars.filter((calendar) => calendar.selected) : []),
     [googleCalendarConnected, googleCalendars],
   );
+  const preferredCalendar = useMemo(
+    () => preferredGoogleCalendar(enabledGoogleCalendars),
+    [enabledGoogleCalendars],
+  );
   const [draft, setDraft] = useState<ItemDialogDraft>(() => {
-    const firstCalendar = enabledGoogleCalendars[0];
     const now = new Date();
     let startDate = now;
     if (task?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) {
@@ -92,9 +96,9 @@ function TaskDialogForm({
         dueDate: task.dueDate,
         status: task.status,
         checklist: task.checklist ?? [],
-        googleCalendarConnectionId: task.googleCalendarConnectionId || (task.dueDate ? firstCalendar?.connectionId ?? "" : ""),
-        googleCalendarAccountId: task.googleCalendarAccountId || (task.dueDate ? firstCalendar?.googleAccountId ?? "" : ""),
-        googleCalendarId: task.googleCalendarId || (task.dueDate ? firstCalendar?.id ?? "" : ""),
+        googleCalendarConnectionId: task.googleCalendarConnectionId || (task.dueDate ? preferredCalendar?.connectionId ?? "" : ""),
+        googleCalendarAccountId: task.googleCalendarAccountId || (task.dueDate ? preferredCalendar?.googleAccountId ?? "" : ""),
+        googleCalendarId: task.googleCalendarId || (task.dueDate ? preferredCalendar?.id ?? "" : ""),
         startAt: task.startAt ?? "",
         endAt: task.endAt ?? "",
         allDay: task.allDay ?? false,
@@ -103,9 +107,9 @@ function TaskDialogForm({
       : {
         ...EMPTY,
         type: defaultType,
-        googleCalendarConnectionId: "",
-        googleCalendarAccountId: "",
-        googleCalendarId: "",
+        googleCalendarConnectionId: preferredCalendar?.connectionId ?? "",
+        googleCalendarAccountId: preferredCalendar?.googleAccountId ?? "",
+        googleCalendarId: preferredCalendar?.id ?? "",
         startAt: startDate.toISOString(),
         endAt: endDate.toISOString(),
         dueDate: task?.dueDate || format(startDate, "yyyy-MM-dd"),
@@ -136,7 +140,10 @@ function TaskDialogForm({
         googleCalendarAccountId: (normalizedDraft.startAt || normalizedDraft.dueDate || normalizedDraft.type === "event") ? selectedCalendar?.googleAccountId ?? normalizedDraft.googleCalendarAccountId : undefined,
         googleCalendarId: (normalizedDraft.startAt || normalizedDraft.dueDate || normalizedDraft.type === "event") ? normalizedDraft.googleCalendarId : undefined,
       });
-      if (saved) onClose();
+      if (saved) {
+        if (selectedCalendar) rememberGoogleCalendar(selectedCalendar);
+        onClose();
+      }
       else setSubmitError(t.dialog.saveError);
     } catch {
       setSubmitError(t.dialog.saveError);
@@ -167,9 +174,9 @@ function TaskDialogForm({
           onClick={() => setDraft((d) => ({
             ...d,
             type: "event",
-            googleCalendarConnectionId: d.googleCalendarConnectionId || enabledGoogleCalendars[0]?.connectionId || "",
-            googleCalendarAccountId: d.googleCalendarAccountId || enabledGoogleCalendars[0]?.googleAccountId || "",
-            googleCalendarId: d.googleCalendarId || enabledGoogleCalendars[0]?.id || "",
+            googleCalendarConnectionId: d.googleCalendarConnectionId || preferredCalendar?.connectionId || "",
+            googleCalendarAccountId: d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "",
+            googleCalendarId: d.googleCalendarId || preferredCalendar?.id || "",
           }))}
           className={cn(
             "flex-1 py-1 px-4 rounded-full text-xs font-medium transition-all text-center",
@@ -278,9 +285,9 @@ function TaskDialogForm({
                       ...d,
                       startAt: iso,
                       dueDate: iso,
-                      googleCalendarConnectionId: iso ? d.googleCalendarConnectionId || enabledGoogleCalendars[0]?.connectionId || "" : "",
-                      googleCalendarAccountId: iso ? d.googleCalendarAccountId || enabledGoogleCalendars[0]?.googleAccountId || "" : "",
-                      googleCalendarId: iso ? d.googleCalendarId || enabledGoogleCalendars[0]?.id || "" : "",
+                      googleCalendarConnectionId: iso ? d.googleCalendarConnectionId || preferredCalendar?.connectionId || "" : "",
+                      googleCalendarAccountId: iso ? d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "" : "",
+                      googleCalendarId: iso ? d.googleCalendarId || preferredCalendar?.id || "" : "",
                     }))
                   }
                   placeholder={t.dialog.startDatePlaceholder}
@@ -307,9 +314,9 @@ function TaskDialogForm({
                       ...d,
                       startAt: iso,
                       dueDate: date ? toIsoDate(date) : "",
-                      googleCalendarConnectionId: iso ? d.googleCalendarConnectionId || enabledGoogleCalendars[0]?.connectionId || "" : "",
-                      googleCalendarAccountId: iso ? d.googleCalendarAccountId || enabledGoogleCalendars[0]?.googleAccountId || "" : "",
-                      googleCalendarId: iso ? d.googleCalendarId || enabledGoogleCalendars[0]?.id || "" : "",
+                      googleCalendarConnectionId: iso ? d.googleCalendarConnectionId || preferredCalendar?.connectionId || "" : "",
+                      googleCalendarAccountId: iso ? d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "" : "",
+                      googleCalendarId: iso ? d.googleCalendarId || preferredCalendar?.id || "" : "",
                     }, true, false));
                   }}
                   className="w-full h-11 px-3.5 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 tabular-nums focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors"

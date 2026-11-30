@@ -12,6 +12,7 @@ import { STATUS_META, TASK_STATUSES, type Task } from "./task-types";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import type { GoogleCalendarEvent, GoogleCalendarEventPatch, GoogleCalendarListItem } from "../google-calendar/types";
+import { rememberGoogleCalendar } from "../google-calendar/recent-calendar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -140,14 +141,15 @@ function TaskDetailDialogContent({
 
   function handleCalendarChange(value: string) {
     const selected = parseCalendarSelectValue(value);
+    const cal = enabledGoogleCalendars.find(
+      (candidate) => candidate.connectionId === selected.connectionId && candidate.id === selected.calendarId,
+    );
+    if (cal) rememberGoogleCalendar(cal);
     if (isEvent) {
       if (selected.calendarId && selected.calendarId !== event?.calendarId) {
         onPatchEvent?.({ calendarId: selected.calendarId });
       }
     } else {
-      const cal = enabledGoogleCalendars.find(
-        (c) => c.connectionId === selected.connectionId && c.id === selected.calendarId,
-      );
       onPatchTask?.({
         googleCalendarConnectionId: selected.connectionId || undefined,
         googleCalendarAccountId: cal?.googleAccountId || undefined,
