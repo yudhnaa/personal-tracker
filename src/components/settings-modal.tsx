@@ -20,6 +20,8 @@ import {
 import { messages, type Locale } from "@/lib/i18n";
 import { GoogleCalendarSettingsPanel } from "@/features/google-calendar/google-calendar-settings-panel";
 import type { UseGoogleCalendarResult } from "@/features/google-calendar/use-google-calendar";
+import { NotificationSettingsPanel } from "@/features/notifications/notification-settings-panel";
+import type { useNotifications } from "@/features/notifications/use-notifications";
 
 type SettingsModalProps = {
 	open: boolean;
@@ -29,6 +31,7 @@ type SettingsModalProps = {
 	locale: Locale;
 	onLocaleChange: (l: Locale) => void;
 	googleCalendar: UseGoogleCalendarResult;
+	notifications: ReturnType<typeof useNotifications>;
 	saveError: string | null;
 };
 
@@ -40,6 +43,7 @@ export function SettingsModal({
 	locale,
 	onLocaleChange,
 	googleCalendar,
+	notifications,
 	saveError,
 }: SettingsModalProps) {
 	const confirm = useConfirm();
@@ -130,6 +134,8 @@ export function SettingsModal({
 					calendar={googleCalendar}
 					locale={locale}
 				/>
+
+				<NotificationSettingsPanel notifications={notifications} />
 
 				<div className="space-y-4">
 					<div>

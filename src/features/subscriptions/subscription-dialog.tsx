@@ -12,6 +12,7 @@ import { todayIso } from "../../lib/date";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import type { BillingCycle, Subscription, SubscriptionDraft } from "./use-subscriptions";
+import { ReminderSettingsInline } from "../notifications/reminder-settings-dialog";
 
 type SubscriptionDialogProps = {
   open: boolean;
@@ -159,6 +160,22 @@ function SubscriptionDialogForm({
             />
           </div>
         </div>
+
+        {initial ? (
+          <ReminderSettingsInline
+            target={{
+              itemType: "subscription",
+              itemId: initial.id,
+              label: draft.name || initial.name,
+            }}
+          />
+        ) : (
+          <div className="rounded-[var(--radius-inner)] border border-dashed border-surface-muted bg-surface-muted/50 px-3.5 py-3 text-xs leading-relaxed text-ink-faint">
+            {locale === "vi"
+              ? "Subscription mới sẽ dùng mặc định: email + push trước 3 ngày. Sau khi tạo, bạn có thể chỉnh ngay trong màn hình Edit."
+              : "New subscriptions use the default: email + push 3 days before. You can customize it from Edit after creating it."}
+          </div>
+        )}
 
         {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
 

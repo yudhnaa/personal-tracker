@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { pathToFileURL } from "node:url";
+import vm from "node:vm";
+import ts from "typescript";
+
+async function importWithApiStub(relativePath) {
+  const directory = await mkdtemp(join(tmpdir(), "pt-notification-test-"));
+  const source = (await readFile(new URL(relativePath, import.meta.url), "utf8"))
+    .replace(/from "\.\.\/\.\.\/lib\/api-client";/, 'from "./api-client.mjs";');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  await Promise.all([
+    writeFile(join(directory, "module.mjs"), compiled),
+    writeFile(join(directory, "api-client.mjs"), `
+      export const calls = [];
+      export async function apiJson(path, init) { calls.push({ path, init }); return {}; }
+    `),
+  ]);
+  return {
+    module: await import(`${pathToFileURL(join(directory, "module.mjs")).href}?${crypto.randomUUID()}`),
+    api: await import(pathToFileURL(join(directory, "api-client.mjs")).href),
+  };
+}
+
+test("approved reminder defaults and options stay aligned with the backend contract", async () => {
+  const { module, api } = await importWithApiStub("../src/features/notifications/reminder-settings.ts");
+
+  assert.deepEqual(module.defaultReminderSettings("subscription", "sub-1"), {
+    itemType: "subscription", itemId: "sub-1", enabled: true,
+    emailEnabled: true, pushEnabled: true, leadDays: 3,
+    offsetMinutes: null, reminderTime: null, activeDays: [],
+  });
+  assert.equal(module.defaultReminderSettings("todo", "todo-1").offsetMinutes, 10);
+  assert.equal(module.defaultReminderSettings("event", "event-1").offsetMinutes, 10);
+  assert.equal(module.defaultReminderSettings("habit", "habit-1").reminderTime, "08:00");
+  assert.equal(module.defaultReminderSettings("habit", "habit-1").activeDays.length, 7);
+  assert.deepEqual(module.SUBSCRIPTION_LEAD_DAYS, [0, 1, 3, 7, 14, 30]);
+  assert.deepEqual(module.TODO_OFFSETS, [0, 5, 10, 15, 30, 60, 1440, 10080]);
+
+  await module.getReminderSettings("event", "google-event-1", {
+    connectionId: "connection-1",
+    calendarId: "primary",
+    eventId: "google-event-1",
+  });
+  assert.equal(
+    api.calls[0].path,
+    "/api/v1/reminders/event/by-google-id?connectionId=connection-1&calendarId=primary&eventId=google-event-1",
+  );
+});
+
+test("one stable browser device id is registered and only that device is deactivated", async () => {
+  const values = new Map();
+  globalThis.window = {
+    crypto: { randomUUID: () => "00000000-0000-4000-8000-000000000123" },
+    localStorage: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
+    },
+  };
+  const { module, api } = await importWithApiStub("../src/features/notifications/notification-device.ts");
+
+  assert.equal(module.notificationDeviceId(), "00000000-0000-4000-8000-000000000123");
+  assert.equal(module.notificationDeviceId(), "00000000-0000-4000-8000-000000000123");
+  await module.registerNotificationDevice("fid-a");
+  await module.deactivateCurrentNotificationDevice();
+
+  assert.deepEqual(api.calls.map((call) => [call.path, call.init.method]), [
+    ["/api/v1/notification-devices/00000000-0000-4000-8000-000000000123", "PUT"],
+    ["/api/v1/notification-devices/00000000-0000-4000-8000-000000000123", "DELETE"],
+  ]);
+  delete globalThis.window;
+});
+
+test("Firebase integration uses FID registration and never deprecated token APIs", async () => {
+  const source = await readFile(new URL("../src/features/notifications/firebase-messaging.ts", import.meta.url), "utf8");
+  assert.match(source, /onRegistered/);
+  assert.match(source, /register\(messaging/);
+  assert.doesNotMatch(source, /\bgetToken\b|\bdeleteToken\b/);
+});
+
+test("permission request exists only in the explicit enable action", async () => {
+  const source = await readFile(new URL("../src/features/notifications/use-notifications.ts", import.meta.url), "utf8");
+  assert.equal((source.match(/Notification\.requestPermission\(\)/g) || []).length, 1);
+  const enableStart = source.indexOf("const enablePush");
+  assert.ok(enableStart >= 0);
+  assert.ok(source.indexOf("Notification.requestPermission()", enableStart) > enableStart);
+});
+
+test("reminder timing controls are inline in each primary edit surface", async () => {
+  const [habit, subscription, subscriptionDialog, taskDetail, reminderEditor, notificationSettings] = await Promise.all([
+    readFile(new URL("../src/features/habits/habit-card.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/subscriptions/subscription-card.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/subscriptions/subscription-dialog.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/todo/task-detail-dialog.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/notifications/reminder-settings-dialog.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/features/notifications/notification-settings-panel.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(habit, /data-reminder-action="always-visible"/);
+  assert.match(subscription, /data-reminder-action="always-visible"/);
+  assert.match(habit, /ReminderSettingsInline/);
+  assert.match(subscriptionDialog, /ReminderSettingsInline/);
+  assert.match(taskDetail, /ReminderSettingsInline/);
+  assert.match(reminderEditor, /data-reminder-editor="inline"/);
+  assert.match(reminderEditor, /Auto-saving/);
+  assert.match(reminderEditor, /setTimeout\(\(\) =>/);
+  assert.match(reminderEditor, /px-2\.5 py-2/);
+  assert.match(reminderEditor, /h-8 w-full rounded-md px-2\.5 py-1\.5 text-xs/);
+  assert.doesNotMatch(reminderEditor, /<Modal|import \{ Modal \}/);
+  assert.doesNotMatch(reminderEditor, /Personal Tracker reminder|This is the default|Save reminder|Lưu nhắc nhở/);
+  assert.doesNotMatch(reminderEditor, /px-3\.5 py-3\.5|min-h-5 items-center justify-end/);
+  assert.doesNotMatch(`${habit}\n${subscription}\n${taskDetail}`, /ReminderSettingsDialog/);
+  assert.match(notificationSettings, /Thời gian gửi được đặt riêng cho từng mục/);
+});
+
+test("service worker displays background messages and constrains click navigation to this origin", async () => {
+  const listeners = new Map();
+  const shown = [];
+  const posted = [];
+  const navigated = [];
+  const self = {
+    location: { origin: "https://tracker.example" },
+    registration: { showNotification: async (...args) => shown.push(args) },
+    addEventListener: (name, listener) => listeners.set(name, listener),
+  };
+  const clients = {
+    matchAll: async () => [{ navigate: async (url) => navigated.push(url), focus: async () => undefined }],
+    openWindow: async (url) => navigated.push(url),
+  };
+  const source = await readFile(new URL("../public/firebase-messaging-sw.js", import.meta.url), "utf8");
+  vm.runInNewContext(source, { self, clients, URL });
+
+  let pushWork;
+  listeners.get("push")({
+    data: { json: () => ({ notification: { title: "Habit", body: "Stretch" }, data: { targetUrl: "/habits/1" } }) },
+    waitUntil: (promise) => { pushWork = promise; },
+  });
+  await pushWork;
+  assert.equal(shown[0][0], "Habit");
+  assert.equal(shown[0][1].data.targetUrl, "/habits/1");
+
+  clients.matchAll = async () => [{
+    visibilityState: "visible",
+    postMessage: (message) => posted.push(message),
+  }];
+  listeners.get("push")({
+    data: { json: () => ({ notification: { title: "Task" } }) },
+    waitUntil: (promise) => { pushWork = promise; },
+  });
+  await pushWork;
+  assert.equal(shown.length, 1);
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].type, "PERSONAL_TRACKER_FCM_PUSH");
+  assert.equal(posted[0].payload.notification.title, "Task");
+
+  clients.matchAll = async () => [{ navigate: async (url) => navigated.push(url), focus: async () => undefined }];
+  let clickWork;
+  listeners.get("notificationclick")({
+    notification: { close() {}, data: { targetUrl: "https://evil.example/phish" } },
+    waitUntil: (promise) => { clickWork = promise; },
+  });
+  await clickWork;
+  assert.deepEqual(navigated, ["/dashboard"]);
+});

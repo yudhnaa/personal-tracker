@@ -19,6 +19,7 @@ A modern, private productivity workspace built with Next.js 16 App Router, React
 - **Customizable Bento Grid Dashboard:** Drag-and-drop & resizable layout (`react-grid-layout`, `dnd-kit`) with hidden card management and theme customization.
 - **Google Calendar Integration:** Multi-account OAuth connection management, calendar selection, event sync, and event-to-task conversion.
 - **Personalized Themes:** Full light/dark mode toggle, customizable accent colors, background overlays, board title settings, and localized English/Vietnamese UI.
+- **Email & Push Reminders:** Firebase Web push with per-browser lifecycle, global channel preferences, and configurable subscription, task, and habit reminders.
 
 ### Dashboard Modules Summary
 
@@ -32,12 +33,13 @@ A modern, private productivity workspace built with Next.js 16 App Router, React
 | **Subscriptions**   | Monthly/yearly renewal tracking, urgency sorting, idempotent payment confirmations                               |
 | **Settings**        | Theme, accent color, background, board title, card layout, hidden cards, archive threshold                       |
 | **Google Calendar** | Multi-account connection, calendar selection, bi-directional sync, event-to-task conversion                      |
+| **Notifications**   | Email/push preferences, per-item reminder defaults, Firebase browser registration, foreground/background delivery |
 
 ## Installation
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24.12+
 - npm 10+
 - Java Backend Services running (from `personal-tracker-backend`)
 
@@ -64,6 +66,9 @@ A modern, private productivity workspace built with Next.js 16 App Router, React
 ```bash
   cp .env.example .env.local
 ```
+
+Fill the `NEXT_PUBLIC_FIREBASE_*` values from the Firebase Web app settings and
+Web Push certificate. Browser push requires HTTPS outside local development.
 
 4. Launch the development server:
 

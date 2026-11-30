@@ -1,4 +1,4 @@
-import { Check, Plus, Repeat, X } from "lucide-react";
+import { Bell, Check, Plus, Repeat, X } from "lucide-react";
 import { useState } from "react";
 import { BentoCard } from "../../components/bento-card";
 import { Tooltip } from "../../components/ui/tooltip";
@@ -7,6 +7,7 @@ import { todayIso } from "../../lib/date";
 import { currentStreak, currentWeekDays, useHabits, type Habit } from "./use-habits";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
+import { ReminderSettingsInline, type ReminderTarget } from "../notifications/reminder-settings-dialog";
 
 /** Daily habit tracker: check off today, streak badge, weekly M-T-W-T-F-S-S calendar row. */
 export function HabitCard({
@@ -22,6 +23,7 @@ export function HabitCard({
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [reminderTarget, setReminderTarget] = useState<ReminderTarget | null>(null);
   const locale = useLocale();
   const t = messages[locale].features.habits;
 
@@ -61,14 +63,24 @@ export function HabitCard({
               {t.empty}
             </p>
           ) : (
-            habits.map((h) => (
-              <HabitRow
-                key={h.id}
-                habit={h}
-                onToggle={() => toggleToday(h.id)}
-                onRemove={() => removeHabit(h.id)}
-              />
-            ))
+            habits.map((h) => {
+              const reminderOpen = reminderTarget?.itemId === h.id;
+              return (
+                <div key={h.id} className="space-y-2">
+                  <HabitRow
+                    habit={h}
+                    onToggle={() => toggleToday(h.id)}
+                    onReminder={() => setReminderTarget(reminderOpen
+                      ? null
+                      : { itemType: "habit", itemId: h.id, label: h.name })}
+                    onRemove={() => removeHabit(h.id)}
+                  />
+                  {reminderOpen && reminderTarget ? (
+                    <ReminderSettingsInline target={reminderTarget} className="bg-surface-muted/40" />
+                  ) : null}
+                </div>
+              );
+            })
           )}
         </div>
 
@@ -107,10 +119,12 @@ export function HabitCard({
 function HabitRow({
   habit,
   onToggle,
+  onReminder,
   onRemove,
 }: {
   habit: Habit;
   onToggle: () => void;
+  onReminder: () => void;
   onRemove: () => void;
 }) {
   const doneToday = habit.done.includes(todayIso());
@@ -145,6 +159,18 @@ function HabitRow({
           <span className="text-[11px] font-mono font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
             {t.streakDays(streak)}
           </span>
+          <Tooltip label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}>
+            <button
+              type="button"
+              onClick={onReminder}
+              aria-label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}
+              data-reminder-action="always-visible"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+            >
+              <Bell size={13} />
+              <span>{locale === "vi" ? "Nhắc" : "Remind"}</span>
+            </button>
+          </Tooltip>
           <Tooltip label={t.deleteTooltip}>
             <button
               type="button"

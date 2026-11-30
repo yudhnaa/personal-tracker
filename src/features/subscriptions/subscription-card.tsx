@@ -1,4 +1,4 @@
-import { Check, CreditCard, Loader2, Pencil, Plus, X } from "lucide-react";
+import { Bell, Check, CreditCard, Loader2, Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { BentoCard } from "../../components/bento-card";
 import { Tooltip } from "../../components/ui/tooltip";
@@ -136,6 +136,7 @@ export function SubscriptionCard({
                 confirming={confirmingId === subscription.id}
                 onConfirm={() => handleConfirm(subscription.id)}
                 onEdit={() => handleOpenEdit(subscription)}
+                onReminder={() => handleOpenEdit(subscription)}
                 onRemove={() => removeSubscription(subscription.id).catch(() => setError(t.deleteError))}
               />
             ))
@@ -161,12 +162,14 @@ function SubscriptionRow({
   confirming,
   onConfirm,
   onEdit,
+  onReminder,
   onRemove,
 }: {
   subscription: Subscription;
   confirming: boolean;
   onConfirm: () => void;
   onEdit: () => void;
+  onReminder: () => void;
   onRemove: () => void;
 }) {
   const locale = useLocale();
@@ -250,6 +253,22 @@ function SubscriptionRow({
             className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-slate-700 group-hover:opacity-100"
           >
             <Pencil size={12} />
+          </button>
+        </Tooltip>
+
+        <Tooltip label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onReminder();
+            }}
+            aria-label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}
+            data-reminder-action="always-visible"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+          >
+            <Bell size={12} />
+            <span>{locale === "vi" ? "Nhắc" : "Remind"}</span>
           </button>
         </Tooltip>
 

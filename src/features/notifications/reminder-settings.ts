@@ -1,0 +1,128 @@
+import { apiJson } from "../../lib/api-client";
+
+export type ReminderItemType = "subscription" | "todo" | "event" | "habit";
+export type EventReminderIdentity = {
+  connectionId: string;
+  calendarId: string;
+  eventId: string;
+};
+export type ReminderDay =
+  | "MONDAY"
+  | "TUESDAY"
+  | "WEDNESDAY"
+  | "THURSDAY"
+  | "FRIDAY"
+  | "SATURDAY"
+  | "SUNDAY";
+
+export type ReminderSettings = {
+  itemType: ReminderItemType;
+  itemId: string;
+  enabled: boolean;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+  leadDays: number | null;
+  offsetMinutes: number | null;
+  reminderTime: string | null;
+  activeDays: ReminderDay[];
+};
+
+export type ReminderSettingsPatch = Partial<Pick<
+  ReminderSettings,
+  | "enabled"
+  | "emailEnabled"
+  | "pushEnabled"
+  | "leadDays"
+  | "offsetMinutes"
+  | "reminderTime"
+  | "activeDays"
+>>;
+
+export const REMINDER_DAYS: ReminderDay[] = [
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+  "SUNDAY",
+];
+
+export const SUBSCRIPTION_LEAD_DAYS = [0, 1, 3, 7, 14, 30] as const;
+export const TODO_OFFSETS = [0, 5, 10, 15, 30, 60, 1440, 10080] as const;
+
+export function defaultReminderSettings(
+  itemType: ReminderItemType,
+  itemId: string,
+): ReminderSettings {
+  if (itemType === "subscription") {
+    return {
+      itemType,
+      itemId,
+      enabled: true,
+      emailEnabled: true,
+      pushEnabled: true,
+      leadDays: 3,
+      offsetMinutes: null,
+      reminderTime: null,
+      activeDays: [],
+    };
+  }
+  if (itemType === "todo" || itemType === "event") {
+    return {
+      itemType,
+      itemId,
+      enabled: true,
+      emailEnabled: false,
+      pushEnabled: true,
+      leadDays: null,
+      offsetMinutes: 10,
+      reminderTime: null,
+      activeDays: [],
+    };
+  }
+  return {
+    itemType,
+    itemId,
+    enabled: true,
+    emailEnabled: false,
+    pushEnabled: true,
+    leadDays: null,
+    offsetMinutes: null,
+    reminderTime: "08:00",
+    activeDays: [...REMINDER_DAYS],
+  };
+}
+
+export function getReminderSettings(
+  itemType: ReminderItemType,
+  itemId: string,
+  eventIdentity?: EventReminderIdentity,
+) {
+  return apiJson<ReminderSettings>(reminderPath(itemType, itemId, eventIdentity));
+}
+
+export function updateReminderSettings(
+  itemType: ReminderItemType,
+  itemId: string,
+  patch: ReminderSettingsPatch,
+  eventIdentity?: EventReminderIdentity,
+) {
+  return apiJson<ReminderSettings>(reminderPath(itemType, itemId, eventIdentity), {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+function reminderPath(
+  itemType: ReminderItemType,
+  itemId: string,
+  eventIdentity?: EventReminderIdentity,
+) {
+  if (itemType === "event") {
+    if (!eventIdentity) throw new Error("Event reminder identity is required");
+    const query = new URLSearchParams(eventIdentity);
+    return `/api/v1/reminders/event/by-google-id?${query.toString()}`;
+  }
+  return `/api/v1/reminders/${itemType}/${encodeURIComponent(itemId)}`;
+}

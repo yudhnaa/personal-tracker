@@ -15,6 +15,7 @@ import type { GoogleCalendarEvent, GoogleCalendarEventPatch, GoogleCalendarListI
 import { rememberGoogleCalendar } from "../google-calendar/recent-calendar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ReminderSettingsInline, type ReminderTarget } from "../notifications/reminder-settings-dialog";
 
 type TaskDetailDialogProps = {
   task: Task | null;
@@ -68,6 +69,21 @@ function TaskDetailDialogContent({
     () => (googleCalendarConnected ? googleCalendars.filter((calendar) => calendar.selected) : []),
     [googleCalendarConnected, googleCalendars],
   );
+
+  const reminderTarget = useMemo<ReminderTarget | null>(() => {
+    if (task) return { itemType: "todo", itemId: task.id, label: task.title };
+    if (!event) return null;
+    return {
+      itemType: "event",
+      itemId: event.id,
+      label: event.title,
+      eventIdentity: {
+        connectionId: event.connectionId,
+        calendarId: event.calendarId,
+        eventId: event.id,
+      },
+    };
+  }, [event, task]);
 
   if (!activeItem) {
     return <Modal open={false} title="" onClose={onClose}>{null}</Modal>;
@@ -356,6 +372,8 @@ function TaskDetailDialogContent({
           </div>
         </div>
 
+        {reminderTarget ? <ReminderSettingsInline target={reminderTarget} /> : null}
+
         {/* Location. */}
         <div>
           <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-faint">
@@ -524,7 +542,7 @@ function TaskDetailDialogContent({
           <div>
             <label className="block text-xs font-medium uppercase tracking-wide text-ink-faint mb-1.5 flex items-center gap-1.5">
               <Bell size={13} />
-              {t.detail.remindersLabel}
+              {locale === "vi" ? "Nhắc nhở Google Calendar" : "Google Calendar reminder"}
             </label>
             <div className="relative">
               <select
@@ -544,6 +562,11 @@ function TaskDetailDialogContent({
                 <ChevronDown size={14} />
               </div>
             </div>
+            <p className="mt-1.5 text-xs text-ink-faint">
+              {locale === "vi"
+                ? "Tùy chọn này được lưu trực tiếp trên sự kiện Google Calendar."
+                : "This setting is saved directly on the Google Calendar event."}
+            </p>
           </div>
         )}
 
@@ -565,6 +588,7 @@ function TaskDetailDialogContent({
             )}
           </div>
         </details>
+
       </div>
     </Modal>
   );

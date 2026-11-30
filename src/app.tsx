@@ -34,6 +34,7 @@ import type { Account } from "./lib/auth-client";
 import { clearUserCache } from "./lib/client-cache";
 import { resolveLogoutSession } from "./lib/logout-session";
 import { CURRENT_ACCOUNT_QUERY_KEY } from "./lib/use-required-account";
+import { useNotifications } from "./features/notifications/use-notifications";
 
 export function App({
 	accountId,
@@ -48,6 +49,7 @@ export function App({
 	const queryClient = useQueryClient();
 	const { settings, update, saveError: settingsSaveError } = useSettings(accountId);
 	const googleCalendar = useGoogleCalendar();
+	const notifications = useNotifications(accountId);
 	const { notes, addNote, patchNote: patchStoredNote, removeNote: removeStoredNote } = useNotes(accountId);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [wallpaperAgendaOpen, setWallpaperAgendaOpen] = useState(false);
@@ -88,6 +90,13 @@ export function App({
 		if (loggingOut) return;
 		setLoggingOut(true);
 		setLogoutError("");
+		try {
+			await notifications.deactivateCurrentDevice();
+		} catch (error) {
+			setLogoutError(error instanceof Error ? error.message : "Could not disable notifications for this browser.");
+			setLoggingOut(false);
+			return;
+		}
 		const result = await resolveLogoutSession(
 			() => apiJson<void>("/api/v1/auth/logout", { method: "POST" }),
 			() => apiJson<Account>("/api/v1/auth/me"),
@@ -308,6 +317,7 @@ export function App({
 				locale={locale}
 				onLocaleChange={setLocale}
 				googleCalendar={googleCalendar}
+				notifications={notifications}
 				saveError={settingsSaveError}
 				onClose={() => setSettingsOpen(false)}
 				onUpdate={update}
