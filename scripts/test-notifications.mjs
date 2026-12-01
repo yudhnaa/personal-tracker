@@ -159,6 +159,12 @@ test("all create surfaces expose controlled reminder choices and partial-save re
   ]);
 
   assert.match(fields, /data-reminder-fields="controlled"/);
+  assert.match(fields, /\{ value: "none", label: "None" \}/);
+  assert.doesNotMatch(fields, /Reminder enabled|Bật nhắc nhở/);
+  assert.doesNotMatch(fields, /\{vi \? "Kênh" : "Channel"\}/);
+  assert.match(fields, /label=\{vi \? "Gửi trước thời gian bắt đầu\/đến hạn" : "Send before start\/due time"\}\s+hideLabel/);
+  assert.match(fields, /hideLabel \? null : <p/);
+  assert.match(fields, /enabled: false/);
   assert.match(taskDialog, /Personal Tracker reminder/);
   assert.match(taskDialog, /Google Calendar reminder/);
   assert.match(taskDialog, /defaultReminderSettings\(defaultType === "event" \? "event" : "todo", "new"\)/);

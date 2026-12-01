@@ -184,106 +184,115 @@ export function ReminderSettingsFields({
       )}
     >
       <div className="space-y-2">
-          <ToggleRow
-            label={vi ? "Bật nhắc nhở" : "Reminder enabled"}
-            checked={settings.enabled}
-            onChange={(enabled) => changeSettings({ ...settings, enabled })}
-          />
-
-          {settings.enabled && settings.itemType !== "subscription" ? (
-            <div className="flex min-h-8 items-center justify-between gap-2 px-0.5 text-xs">
-              <span className="font-medium text-slate-700 dark:text-slate-200">
-                {vi ? "Kênh" : "Channel"}
-              </span>
-              <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                {vi ? "Thông báo đẩy" : "Push notification"}
-              </span>
-            </div>
-          ) : null}
-
-          {settings.enabled && settings.itemType === "subscription" ? (
+        {settings.itemType === "subscription" ? (
             <>
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                <ToggleRow
-                  label="Email"
-                  checked={settings.emailEnabled}
-                  onChange={(emailEnabled) => changeSettings({ ...settings, emailEnabled })}
-                />
-                <ToggleRow
-                  label={vi ? "Thông báo đẩy" : "Push notification"}
-                  checked={settings.pushEnabled}
-                  onChange={(pushEnabled) => changeSettings({ ...settings, pushEnabled })}
-                />
-              </div>
               <SelectField
                 label={vi ? "Gửi trước ngày gia hạn" : "Send before renewal"}
-                value={String(settings.leadDays ?? 3)}
-                onChange={(value) => changeSettings({ ...settings, leadDays: Number(value) })}
-                options={SUBSCRIPTION_LEAD_DAYS.map((days) => ({
-                  value: String(days),
-                  label: leadLabel(days, vi),
-                }))}
+                value={settings.enabled ? String(settings.leadDays ?? 3) : "none"}
+                onChange={(value) => changeSettings(value === "none"
+                  ? { ...settings, enabled: false }
+                  : { ...settings, enabled: true, leadDays: Number(value) })}
+                options={[
+                  { value: "none", label: "None" },
+                  ...SUBSCRIPTION_LEAD_DAYS.map((days) => ({
+                    value: String(days),
+                    label: leadLabel(days, vi),
+                  })),
+                ]}
               />
+              {settings.enabled ? (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  <ToggleRow
+                    label="Email"
+                    checked={settings.emailEnabled}
+                    onChange={(emailEnabled) => changeSettings({ ...settings, emailEnabled })}
+                  />
+                  <ToggleRow
+                    label={vi ? "Thông báo đẩy" : "Push notification"}
+                    checked={settings.pushEnabled}
+                    onChange={(pushEnabled) => changeSettings({ ...settings, pushEnabled })}
+                  />
+                </div>
+              ) : null}
             </>
-          ) : null}
+        ) : null}
 
-          {settings.enabled && (settings.itemType === "todo" || settings.itemType === "event") ? (
+        {settings.itemType === "todo" || settings.itemType === "event" ? (
             <SelectField
               label={vi ? "Gửi trước thời gian bắt đầu/đến hạn" : "Send before start/due time"}
-              value={String(settings.offsetMinutes ?? 10)}
-              onChange={(value) => changeSettings({ ...settings, offsetMinutes: Number(value) })}
-              options={TODO_OFFSETS.map((minutes) => ({
-                value: String(minutes),
-                label: offsetLabel(minutes, vi),
-              }))}
+              hideLabel
+              value={settings.enabled ? String(settings.offsetMinutes ?? 10) : "none"}
+              onChange={(value) => changeSettings(value === "none"
+                ? { ...settings, enabled: false }
+                : { ...settings, enabled: true, pushEnabled: true, offsetMinutes: Number(value) })}
+              options={[
+                { value: "none", label: "None" },
+                ...TODO_OFFSETS.map((minutes) => ({
+                  value: String(minutes),
+                  label: offsetLabel(minutes, vi),
+                })),
+              ]}
             />
-          ) : null}
+        ) : null}
 
-          {settings.enabled && settings.itemType === "habit" ? (
+        {settings.itemType === "habit" ? (
             <div className="space-y-2">
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {vi ? "Giờ nhắc" : "Reminder time"}
-                </span>
-                <input
-                  type="time"
-                  value={settings.reminderTime ?? "08:00"}
-                  onChange={(event) => changeSettings({ ...settings, reminderTime: event.target.value })}
-                  className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                />
-              </label>
-              <div>
-                <p className="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {vi ? "Ngày hoạt động" : "Active days"}
-                </p>
-                <div className="grid grid-cols-7 gap-1">
-                  {REMINDER_DAYS.map((day, index) => {
-                    const selected = settings.activeDays.includes(day);
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => changeSettings({ ...settings, activeDays: toggleDay(settings.activeDays, day) })}
-                        className={cn(
-                          "h-8 rounded-md text-xs font-semibold transition-colors",
-                          selected
-                            ? "bg-emerald-700 text-white"
-                            : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400",
-                        )}
-                      >
-                        {(vi ? ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] : ["M", "T", "W", "T", "F", "S", "S"])[index]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <SelectField
+                label={vi ? "Nhắc nhở" : "Reminder"}
+                value={settings.enabled ? "scheduled" : "none"}
+                onChange={(value) => changeSettings({ ...settings, enabled: value !== "none", pushEnabled: true })}
+                options={[
+                  { value: "none", label: "None" },
+                  { value: "scheduled", label: vi ? "Theo giờ đã chọn" : "At selected time" },
+                ]}
+              />
+              {settings.enabled ? (
+                <>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {vi ? "Giờ nhắc" : "Reminder time"}
+                    </span>
+                    <input
+                      type="time"
+                      value={settings.reminderTime ?? "08:00"}
+                      onChange={(event) => changeSettings({ ...settings, reminderTime: event.target.value })}
+                      className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                      {vi ? "Ngày hoạt động" : "Active days"}
+                    </p>
+                    <div className="grid grid-cols-7 gap-1">
+                      {REMINDER_DAYS.map((day, index) => {
+                        const selected = settings.activeDays.includes(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => changeSettings({ ...settings, activeDays: toggleDay(settings.activeDays, day) })}
+                            className={cn(
+                              "h-8 rounded-md text-xs font-semibold transition-colors",
+                              selected
+                                ? "bg-emerald-700 text-white"
+                                : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400",
+                            )}
+                          >
+                            {(vi ? ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] : ["M", "T", "W", "T", "F", "S", "S"])[index]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </div>
-          ) : null}
+        ) : null}
 
-          {error ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p> : null}
+        {error ? <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p> : null}
 
-          {status !== "idle" ? (
+        {status !== "idle" ? (
             <div aria-live="polite" className="flex items-center justify-end gap-1 text-[11px] text-ink-faint">
               {status === "loading" ? (
                 <>
@@ -302,7 +311,7 @@ export function ReminderSettingsFields({
                 </span>
               ) : null}
             </div>
-          ) : null}
+        ) : null}
       </div>
     </section>
   );
@@ -317,10 +326,10 @@ function ToggleRow({ label, checked, onChange }: { label: string; checked: boole
   );
 }
 
-function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
+function SelectField({ label, hideLabel = false, value, onChange, options }: { label: string; hideLabel?: boolean; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(11rem,0.9fr)] sm:items-center">
-      <p className="text-xs font-medium text-slate-700 dark:text-slate-300">{label}</p>
+    <div className={cn("grid gap-1 sm:items-center", !hideLabel && "sm:grid-cols-[minmax(0,1fr)_minmax(11rem,0.9fr)]")}>
+      {hideLabel ? null : <p className="text-xs font-medium text-slate-700 dark:text-slate-300">{label}</p>}
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className="h-8 w-full rounded-md px-2.5 py-1.5 text-xs"><SelectValue /></SelectTrigger>
         <SelectContent>
