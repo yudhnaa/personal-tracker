@@ -165,6 +165,9 @@ test("all create surfaces expose controlled reminder choices and partial-save re
   assert.match(fields, /label=\{vi \? "Gửi trước thời gian bắt đầu\/đến hạn" : "Send before start\/due time"\}\s+hideLabel/);
   assert.match(fields, /hideLabel \? null : <p/);
   assert.match(fields, /enabled: false/);
+  assert.match(fields, /At start time/);
+  assert.match(fields, /minutes before start/);
+  assert.doesNotMatch(fields, /At start\/due time/);
   assert.match(taskDialog, /Personal Tracker reminder/);
   assert.match(taskDialog, /Google Calendar reminder/);
   assert.match(taskDialog, /defaultReminderSettings\(defaultType === "event" \? "event" : "todo", "new"\)/);

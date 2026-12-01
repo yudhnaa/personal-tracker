@@ -373,11 +373,13 @@ function leadLabel(days: number, vi: boolean) {
 }
 
 function offsetLabel(minutes: number, vi: boolean) {
-  if (minutes === 0) return vi ? "Đúng giờ" : "At start/due time";
-  if (minutes === 1440) return vi ? "Trước 1 ngày" : "1 day before";
-  if (minutes === 10080) return vi ? "Trước 1 tuần" : "1 week before";
-  if (minutes >= 60) return vi ? `Trước ${minutes / 60} giờ` : `${minutes / 60} hour${minutes === 60 ? "" : "s"} before`;
-  return vi ? `Trước ${minutes} phút` : `${minutes} minutes before`;
+  if (minutes === 0) return vi ? "Đúng giờ bắt đầu" : "At start time";
+  if (minutes === 1440) return vi ? "Trước giờ bắt đầu 1 ngày" : "1 day before start";
+  if (minutes === 10080) return vi ? "Trước giờ bắt đầu 1 tuần" : "1 week before start";
+  if (minutes >= 60) return vi
+    ? `Trước giờ bắt đầu ${minutes / 60} giờ`
+    : `${minutes / 60} hour${minutes === 60 ? "" : "s"} before start`;
+  return vi ? `Trước giờ bắt đầu ${minutes} phút` : `${minutes} minutes before start`;
 }
 
 function message(reason: unknown, fallback: string) {
