@@ -59,6 +59,20 @@ test("approved reminder defaults and options stay aligned with the backend contr
   );
 });
 
+test("authenticated dashboard syncs the browser IANA timezone idempotently", async () => {
+  const [syncSource, appSource] = await Promise.all([
+    readFile(new URL("../src/lib/use-profile-time-zone-sync.ts", import.meta.url), "utf8"),
+    readFile(new URL("../src/app.tsx", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(syncSource, /Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);
+  assert.match(syncSource, /current\.timeZone === timeZone/);
+  assert.match(syncSource, /method: "PUT"/);
+  assert.match(syncSource, /JSON\.stringify\(\{ timeZone \}\)/);
+  assert.doesNotMatch(syncSource, /Notification\.requestPermission|requestPermission\(/);
+  assert.match(appSource, /useProfileTimeZoneSync\(accountId\)/);
+});
+
 test("created-item reminders persist D4 drafts and expose persistence failures", async () => {
   const { module, api } = await importWithApiStub("../src/features/notifications/reminder-settings.ts");
   const disabled = { ...module.defaultReminderSettings("todo", "new"), enabled: false, offsetMinutes: 30 };
