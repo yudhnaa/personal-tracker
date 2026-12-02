@@ -186,6 +186,16 @@ test("all create surfaces expose controlled reminder choices and partial-save re
   assert.match(taskDialog, /Google Calendar reminder/);
   assert.match(taskDialog, /defaultReminderSettings\(defaultType === "event" \? "event" : "todo", "new"\)/);
   assert.match(habitCard, /defaultReminderSettings\("habit", "new"\)/);
+  assert.match(habitCard, /habitReminderSummary\(createReminder, locale\)/);
+  assert.match(habitCard, /aria-expanded=\{createReminderOpen\}/);
+  assert.doesNotMatch(habitCard, />\{locale === "vi" \? "Nhắc nhở" : "Reminder"\}<\/span>/);
+  assert.match(habitCard, /hidden shrink-0 items-center gap-0\.5 sm:flex/);
+  assert.doesNotMatch(habitCard, /opacity-0 group-hover:opacity-100/);
+  assert.doesNotMatch(habitCard, /min-h-\[170px\]/);
+  assert.match(habitCard, /flex h-full min-h-0 flex-col overflow-hidden/);
+  assert.match(fields, /settings\.itemType === "habit"[\s\S]*grid min-w-0 grid-cols-2 gap-1\.5/);
+  assert.match(fields, /min-w-0 max-w-full overflow-hidden/);
+  assert.match(fields, /aria-label=\{vi \? "Giờ nhắc" : "Reminder time"\}/);
   assert.match(subscriptionDialog, /defaultReminderSettings\("subscription", initial\?\.id \?\? "new"\)/);
   assert.match(`${todoCard}\n${habitCard}\n${subscriptionCard}`, /persistCreatedReminder/);
   assert.match(todoCard, /return "partial"/);

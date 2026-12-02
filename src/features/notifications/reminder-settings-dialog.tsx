@@ -178,7 +178,7 @@ export function ReminderSettingsFields({
       data-reminder-editor="inline"
       data-reminder-fields="controlled"
       className={cn(
-        "rounded-[var(--radius-inner)] border border-surface-muted bg-surface px-2.5 py-2",
+        "min-w-0 max-w-full overflow-hidden rounded-[var(--radius-inner)] border border-surface-muted bg-surface px-2.5 py-2",
         disabled && "opacity-70",
         className,
       )}
@@ -237,33 +237,35 @@ export function ReminderSettingsFields({
 
         {settings.itemType === "habit" ? (
             <div className="space-y-2">
-              <SelectField
-                label={vi ? "Nhắc nhở" : "Reminder"}
-                value={settings.enabled ? "scheduled" : "none"}
-                onChange={(value) => changeSettings({ ...settings, enabled: value !== "none", pushEnabled: true })}
-                options={[
-                  { value: "none", label: "None" },
-                  { value: "scheduled", label: vi ? "Theo giờ đã chọn" : "At selected time" },
-                ]}
-              />
+              <div className="grid min-w-0 grid-cols-2 gap-1.5">
+                <div className="min-w-0">
+                  <SelectField
+                    label={vi ? "Nhắc nhở" : "Reminder"}
+                    hideLabel
+                    value={settings.enabled ? "scheduled" : "none"}
+                    onChange={(value) => changeSettings({ ...settings, enabled: value !== "none", pushEnabled: true })}
+                    options={[
+                      { value: "none", label: "None" },
+                      { value: "scheduled", label: vi ? "Theo giờ đã chọn" : "At selected time" },
+                    ]}
+                  />
+                </div>
+                <input
+                  type="time"
+                  aria-label={vi ? "Giờ nhắc" : "Reminder time"}
+                  value={settings.reminderTime ?? "08:00"}
+                  disabled={!settings.enabled}
+                  onChange={(event) => changeSettings({ ...settings, reminderTime: event.target.value })}
+                  className="h-8 min-w-0 w-full rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-emerald-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
               {settings.enabled ? (
                 <>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-                      {vi ? "Giờ nhắc" : "Reminder time"}
-                    </span>
-                    <input
-                      type="time"
-                      value={settings.reminderTime ?? "08:00"}
-                      onChange={(event) => changeSettings({ ...settings, reminderTime: event.target.value })}
-                      className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                    />
-                  </label>
                   <div>
                     <p className="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300">
                       {vi ? "Ngày hoạt động" : "Active days"}
                     </p>
-                    <div className="grid grid-cols-7 gap-1">
+                    <div className="grid min-w-0 grid-cols-7 gap-1">
                       {REMINDER_DAYS.map((day, index) => {
                         const selected = settings.activeDays.includes(day);
                         return (

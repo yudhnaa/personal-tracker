@@ -1,4 +1,4 @@
-import { Bell, Check, Plus, Repeat, X } from "lucide-react";
+import { Bell, Check, ChevronDown, Flame, Plus, Repeat, X } from "lucide-react";
 import { useState } from "react";
 import { BentoCard } from "../../components/bento-card";
 import { Tooltip } from "../../components/ui/tooltip";
@@ -26,6 +26,7 @@ export function HabitCard({
   const [saveError, setSaveError] = useState(false);
   const [partialSaveError, setPartialSaveError] = useState(false);
   const [createReminder, setCreateReminder] = useState(() => defaultReminderSettings("habit", "new"));
+  const [createReminderOpen, setCreateReminderOpen] = useState(false);
   const [reminderTarget, setReminderTarget] = useState<ReminderTarget | null>(null);
   const locale = useLocale();
   const t = messages[locale].features.habits;
@@ -49,6 +50,7 @@ export function HabitCard({
       try {
         await persistCreatedReminder(createReminder, saved.id);
         setCreateReminder(defaultReminderSettings("habit", "new"));
+        setCreateReminderOpen(false);
       } catch {
         setPartialSaveError(true);
         setReminderTarget({ itemType: "habit", itemId: saved.id, label: saved.name });
@@ -74,8 +76,8 @@ export function HabitCard({
         </span>
       }
     >
-      <div className="flex h-full flex-col justify-between">
-        <div className="flex min-h-[170px] flex-1 flex-col gap-2 overflow-y-auto pr-0.5 custom-scrollbar">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5 custom-scrollbar">
           {habits.length === 0 ? (
             <p className="grid flex-1 place-items-center text-center text-xs text-slate-400 whitespace-pre-line py-4">
               {t.empty}
@@ -84,7 +86,7 @@ export function HabitCard({
             habits.map((h) => {
               const reminderOpen = reminderTarget?.itemId === h.id;
               return (
-                <div key={h.id} className="space-y-2">
+                <div key={h.id} className="min-w-0 space-y-2">
                   <HabitRow
                     habit={h}
                     onToggle={() => toggleToday(h.id)}
@@ -94,7 +96,7 @@ export function HabitCard({
                     onRemove={() => removeHabit(h.id)}
                   />
                   {reminderOpen && reminderTarget ? (
-                    <ReminderSettingsInline target={reminderTarget} className="bg-surface-muted/40" />
+                    <ReminderSettingsInline target={reminderTarget} className="min-w-0 max-w-full overflow-hidden bg-surface-muted/40" />
                   ) : null}
                 </div>
               );
@@ -108,7 +110,7 @@ export function HabitCard({
             e.preventDefault();
             void submit();
           }}
-          className="pt-2 border-t border-slate-100 dark:border-slate-800 mt-2"
+          className="mt-2 shrink-0 border-t border-slate-100 pt-2 dark:border-slate-800"
         >
           <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-md p-1 focus-within:border-slate-400 dark:focus-within:border-slate-500 focus-within:bg-white dark:focus-within:bg-slate-800 transition-colors">
             <input
@@ -127,17 +129,30 @@ export function HabitCard({
               <Plus size={14} strokeWidth={2.2} />
             </button>
           </div>
-          <div className="mt-2 space-y-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              {locale === "vi" ? "Nhắc nhở" : "Reminder"}
-            </p>
-            <ReminderSettingsFields
-              settings={createReminder}
-              onChange={setCreateReminder}
-              error={createReminder.enabled && createReminder.activeDays.length === 0
-                ? (locale === "vi" ? "Chọn ít nhất một ngày hoạt động." : "Select at least one active day.")
-                : null}
-            />
+          <div className="mt-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setCreateReminderOpen((open) => !open)}
+              aria-expanded={createReminderOpen}
+              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
+            >
+              <Bell size={13} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400 dark:text-slate-500">
+                {habitReminderSummary(createReminder, locale)}
+              </span>
+              <ChevronDown size={13} className={cn("shrink-0 transition-transform", createReminderOpen && "rotate-180")} />
+            </button>
+            {createReminderOpen ? (
+              <div className="mt-1 min-w-0 border-t border-slate-100 pt-1.5 dark:border-slate-800">
+                <ReminderSettingsFields
+                  settings={createReminder}
+                  onChange={setCreateReminder}
+                  error={createReminder.enabled && createReminder.activeDays.length === 0
+                    ? (locale === "vi" ? "Chọn ít nhất một ngày hoạt động." : "Select at least one active day.")
+                    : null}
+                />
+              </div>
+            ) : null}
           </div>
           {saveError ? <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{t.saveError}</p> : null}
           {partialSaveError ? (
@@ -171,15 +186,14 @@ function HabitRow({
   const weekDays = currentWeekDays(habit.done, t.weekdays);
 
   return (
-    <div className="p-2.5 rounded-md bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col gap-2 w-full group transition-colors hover:border-slate-300 dark:hover:border-slate-600">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+    <div className="group flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
             type="button"
             onClick={onToggle}
             aria-label={doneToday ? t.unmarkTooltip : t.markTooltip}
             className={cn(
-              "w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0",
+              "flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors",
               doneToday
                 ? "bg-[#15803d] text-white"
                 : "border border-slate-300 dark:border-slate-600 text-transparent hover:border-slate-400"
@@ -187,14 +201,28 @@ function HabitRow({
           >
             <Check size={11} strokeWidth={3} />
           </button>
-          <span className={cn("text-xs font-medium truncate", doneToday ? "text-slate-900 dark:text-slate-100" : "text-slate-700 dark:text-slate-300")}>
+          <span className={cn("truncate text-xs font-medium", doneToday ? "text-slate-900 dark:text-slate-100" : "text-slate-700 dark:text-slate-300")}>
             {habit.name}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-          <span className="text-[11px] font-mono font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
-            {t.streakDays(streak)}
+        <div className="hidden shrink-0 items-center gap-0.5 sm:flex" aria-label={t.thisWeek}>
+          {weekDays.map((d, i) => (
+            <span
+              key={i}
+              title={`${d.iso} · ${d.letter}`}
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                d.done ? "bg-emerald-600 dark:bg-emerald-400" : "bg-slate-200 dark:bg-slate-700"
+              )}
+            />
+          ))}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-0.5">
+          <span className="inline-flex h-7 items-center gap-0.5 px-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400" title={t.streakDays(streak)}>
+            <Flame size={12} />
+            {streak}
           </span>
           <Tooltip label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}>
             <button
@@ -202,10 +230,9 @@ function HabitRow({
               onClick={onReminder}
               aria-label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}
               data-reminder-action="always-visible"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300"
             >
               <Bell size={13} />
-              <span>{locale === "vi" ? "Nhắc" : "Remind"}</span>
             </button>
           </Tooltip>
           <Tooltip label={t.deleteTooltip}>
@@ -213,31 +240,24 @@ function HabitRow({
               type="button"
               onClick={onRemove}
               aria-label={t.deleteTooltip}
-              className="text-slate-400 opacity-0 group-hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity p-0.5"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-300 opacity-70 transition-colors hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-slate-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
             >
               <X size={13} />
             </button>
           </Tooltip>
         </div>
-      </div>
-
-      <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-slate-700 px-0.5">
-        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">{t.thisWeek}</span>
-        <div className="flex items-center gap-1 font-mono text-[10px]">
-          {weekDays.map((d, i) => (
-            <span
-              key={i}
-              title={d.iso}
-              className={cn(
-                "w-5 h-5 rounded flex items-center justify-center font-medium transition-colors",
-                d.done ? "bg-[#15803d] text-white font-semibold" : "bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
-              )}
-            >
-              {d.letter}
-            </span>
-          ))}
-        </div>
-      </div>
     </div>
   );
+}
+
+function habitReminderSummary(
+  settings: ReturnType<typeof defaultReminderSettings>,
+  locale: "en" | "vi",
+) {
+  if (!settings.enabled) return "None";
+  const days = settings.activeDays.length;
+  const dayLabel = days === 7
+    ? (locale === "vi" ? "Hằng ngày" : "Every day")
+    : (locale === "vi" ? `${days} ngày` : `${days} days`);
+  return `${settings.reminderTime ?? "08:00"} · ${dayLabel}`;
 }
