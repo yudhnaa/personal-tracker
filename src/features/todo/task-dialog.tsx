@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { cn } from "../../lib/cn";
-import { toIsoDate } from "../../lib/date";
 import { Modal } from "../../components/modal";
-import { DatePicker } from "../../components/ui/date-picker";
+import { TaskScheduleFields } from "./task-schedule-fields";
 import { TaskChecklist } from "./task-checklist";
 import { TASK_STATUSES, type Task } from "./task-types";
 import type { TaskDraft } from "./use-todos";
-import { ChevronDown } from "lucide-react";
+import { CalendarDays, CheckSquare, ChevronDown } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import styles from "./task-dialog-layout.module.css";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import { preferredGoogleCalendar, rememberGoogleCalendar } from "../google-calendar/recent-calendar";
@@ -257,18 +258,46 @@ function TaskDialogForm({
   );
 
   return (
-    <Modal open={open} title={typeToggle} onClose={onClose}>
+    <Modal
+      open={open}
+      title={typeToggle}
+      titleIcon={isEvent ? <CalendarDays size={17} className="text-accent-strong" /> : <CheckSquare size={17} className="text-accent-strong" />}
+      onClose={onClose}
+      wide
+      className={styles.dialog}
+      footer={
+        <div className={styles.footer}>
+          {submitError ? <p role="alert" className={styles.error}>{submitError}</p> : null}
+          <div className={styles.footerRow}>
+            <span className={styles.hint}>{isEvent ? t.dialog.eventType : t.dialog.taskType}</span>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={onClose} className={styles.secondary}>
+                {locale === "vi" ? "Đóng" : "Close"}
+              </button>
+              <button
+                type="submit"
+                form="task-item-form"
+                disabled={saving || created || (isEvent && (!draft.googleCalendarConnectionId || !draft.googleCalendarId))}
+                className={styles.primary}
+              >
+                {saving ? t.dialog.saving : isEvent ? t.dialog.submitEvent : t.dialog.submit}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    >
       <form
-        className="space-y-4"
+        id="task-item-form"
+        className={styles.body}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        {!isEvent && statusPills}
-
+        <div className={styles.main}>
         {/* Title */}
-        <div>
+        <div className={styles.title}>
           <label className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
             {t.dialog.titleLabel}
           </label>
@@ -281,86 +310,62 @@ function TaskDialogForm({
           />
         </div>
 
-        {/* Date & Time */}
+          {!isEvent && <div className={styles.statuses}>{statusPills}</div>}
+          <TaskScheduleFields
+            startAt={draft.startAt || draft.dueDate}
+            endAt={draft.endAt ?? ""}
+            allDay={draft.allDay ?? false}
+            onChange={(patch) => setDraft((d) => ({
+              ...d,
+              ...patch,
+              googleCalendarConnectionId: patch.startAt ? d.googleCalendarConnectionId || preferredCalendar?.connectionId || "" : "",
+              googleCalendarAccountId: patch.startAt ? d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "" : "",
+              googleCalendarId: patch.startAt ? d.googleCalendarId || preferredCalendar?.id || "" : "",
+            }))}
+          />
+
+        {/* Location */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              {t.dialog.dateTimeLabel}
-            </span>
-            <label className="flex items-center gap-1.5 cursor-pointer text-xs font-normal text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 select-none">
-              <input
-                type="checkbox"
-                checked={draft.allDay}
-                onChange={(e) => setDraft((d) => ({ ...d, allDay: e.target.checked }))}
-                className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 focus:ring-0 focus:ring-offset-0 cursor-pointer"
-              />
-              <span>{t.dialog.allDayLabel}</span>
-            </label>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {draft.allDay ? (
-              <>
-                <DatePicker
-                  value={draft.startAt ?? draft.dueDate}
-                  onChange={(iso) =>
-                    setDraft((d) => ({
-                      ...d,
-                      startAt: iso,
-                      dueDate: iso,
-                      googleCalendarConnectionId: iso ? d.googleCalendarConnectionId || preferredCalendar?.connectionId || "" : "",
-                      googleCalendarAccountId: iso ? d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "" : "",
-                      googleCalendarId: iso ? d.googleCalendarId || preferredCalendar?.id || "" : "",
-                    }))
-                  }
-                  placeholder={t.dialog.startDatePlaceholder}
-                />
-                <DatePicker
-                  value={draft.endAt ?? ""}
-                  onChange={(iso) => setDraft((d) => ({ ...d, endAt: iso }))}
-                  placeholder={t.dialog.endDatePlaceholder}
-                />
-              </>
-            ) : (
-              <>
-                <input
-                  type="datetime-local"
-                  value={
-                    draft.startAt && !isNaN(new Date(draft.startAt).getTime())
-                      ? format(new Date(draft.startAt), "yyyy-MM-dd'T'HH:mm")
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const date = e.target.value ? new Date(e.target.value) : null;
-                    const iso = date ? date.toISOString() : "";
-                    setDraft((d) => normalizeDraftTimedRange(d, {
-                      ...d,
-                      startAt: iso,
-                      dueDate: date ? toIsoDate(date) : "",
-                      googleCalendarConnectionId: iso ? d.googleCalendarConnectionId || preferredCalendar?.connectionId || "" : "",
-                      googleCalendarAccountId: iso ? d.googleCalendarAccountId || preferredCalendar?.googleAccountId || "" : "",
-                      googleCalendarId: iso ? d.googleCalendarId || preferredCalendar?.id || "" : "",
-                    }, true, false));
-                  }}
-                  className="w-full h-11 px-3.5 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 tabular-nums focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors"
-                />
-                <input
-                  type="datetime-local"
-                  value={
-                    draft.endAt && !isNaN(new Date(draft.endAt).getTime())
-                      ? format(new Date(draft.endAt), "yyyy-MM-dd'T'HH:mm")
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const iso = e.target.value ? new Date(e.target.value).toISOString() : "";
-                    setDraft((d) => normalizeDraftTimedRange(d, { ...d, endAt: iso }, false, true));
-                  }}
-                  className="w-full h-11 px-3.5 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 tabular-nums focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors"
-                />
-              </>
-            )}
-          </div>
+          <label className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
+            {t.dialog.locationLabel}
+          </label>
+          <input
+            value={draft.location ?? ""}
+            onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))}
+            placeholder={t.dialog.locationPlaceholder}
+            className="w-full h-11 px-3.5 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors"
+          />
         </div>
 
+        {/* Description */}
+        <div>
+          <label className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
+            {t.dialog.descriptionLabel}
+          </label>
+          <textarea
+            rows={3}
+            value={draft.description}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, description: e.target.value }))
+            }
+            placeholder={t.dialog.descriptionPlaceholder}
+            className="w-full p-3 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors resize-none"
+          />
+        </div>
+
+        {/* Subtasks (Only in Task mode) */}
+        {!isEvent && (
+          <div className={styles.checklist}>
+            <TaskChecklist
+              items={draft.checklist ?? []}
+              onChange={(checklist) => setDraft((d) => ({ ...d, checklist }))}
+            />
+          </div>
+        )}
+
+        </div>
+        <aside className={styles.side}>
+          <p className={styles.sideHeading}>{locale === "vi" ? "Lịch & thông báo" : "Calendar & notifications"}</p>
         {/* Google Calendar */}
         {googleCalendarConnected && (draft.dueDate || draft.startAt || isEvent) ? (
           <div>
@@ -410,83 +415,33 @@ function TaskDialogForm({
           <ReminderSettingsFields settings={reminder} onChange={setReminder} />
         </div>
 
-        {isEvent ? (
-          <div className="space-y-1.5 border-t border-surface-muted pt-3">
+        {isEvent || (googleCalendarConnected && draft.googleCalendarConnectionId && draft.googleCalendarId && (draft.startAt || draft.dueDate)) ? (
+          <div className="space-y-1.5 border-t border-surface-muted">
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               {locale === "vi" ? "Nhắc nhở Google Calendar" : "Google Calendar reminder"}
             </label>
-            <select
-              value={googleReminderValue}
-              onChange={(event) => setGoogleReminderValue(event.target.value)}
-              className="h-9 w-full rounded-md border border-surface-muted bg-surface-sunken px-2.5 text-xs text-ink"
-            >
-              <option value="default">{t.detail.reminderOptions.default}</option>
-              <option value="none">{t.detail.reminderOptions.none}</option>
-              <option value="10">{t.detail.reminderOptions.min10}</option>
-              <option value="15">{t.detail.reminderOptions.min15}</option>
-              <option value="30">{t.detail.reminderOptions.min30}</option>
-              <option value="60">{t.detail.reminderOptions.hour1}</option>
-              <option value="1440">{t.detail.reminderOptions.day1}</option>
-            </select>
-            <p className="text-xs text-ink-faint">
-              {locale === "vi"
-                ? "Được lưu trực tiếp trên Google Calendar, tách biệt với thông báo đẩy của Personal Tracker."
-                : "Saved directly to Google Calendar, separately from Personal Tracker push delivery."}
-            </p>
+            <Select value={googleReminderValue} onValueChange={setGoogleReminderValue}>
+              <SelectTrigger
+                data-google-reminder-trigger
+                aria-label={locale === "vi" ? "Nhắc nhở Google Calendar" : "Google Calendar reminder"}
+                className="h-8 w-full rounded-md px-2.5 py-1.5 text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">{t.detail.reminderOptions.default}</SelectItem>
+              <SelectItem value="none">{t.detail.reminderOptions.none}</SelectItem>
+              <SelectItem value="10">{t.detail.reminderOptions.min10}</SelectItem>
+              <SelectItem value="15">{t.detail.reminderOptions.min15}</SelectItem>
+              <SelectItem value="30">{t.detail.reminderOptions.min30}</SelectItem>
+              <SelectItem value="60">{t.detail.reminderOptions.hour1}</SelectItem>
+              <SelectItem value="1440">{t.detail.reminderOptions.day1}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         ) : null}
 
-        {/* Location */}
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
-            {t.dialog.locationLabel}
-          </label>
-          <input
-            value={draft.location ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))}
-            placeholder={t.dialog.locationPlaceholder}
-            className="w-full h-11 px-3.5 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors"
-          />
-        </div>
-
-        {/* Description */}
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
-            {t.dialog.descriptionLabel}
-          </label>
-          <textarea
-            rows={3}
-            value={draft.description}
-            onChange={(e) =>
-              setDraft((d) => ({ ...d, description: e.target.value }))
-            }
-            placeholder={t.dialog.descriptionPlaceholder}
-            className="w-full p-3 bg-[#f8fafc] dark:bg-slate-800/80 border border-[#e2e8f0] dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900 dark:focus:ring-slate-400 focus:border-slate-900 dark:focus:border-slate-400 transition-colors resize-none"
-          />
-        </div>
-
-        {/* Subtasks (Only in Task mode) */}
-        {!isEvent && (
-          <div className="pt-0.5">
-            <TaskChecklist
-              items={draft.checklist ?? []}
-              onChange={(checklist) => setDraft((d) => ({ ...d, checklist }))}
-            />
-          </div>
-        )}
-
-        {submitError ? <p className="text-sm text-red-600">{submitError}</p> : null}
-
-        {/* Action Button */}
-        <div className="pt-2">
-          <button
-            type="submit"
-            disabled={saving || created || (isEvent && (!draft.googleCalendarConnectionId || !draft.googleCalendarId))}
-            className="w-full h-11 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white active:scale-[0.99] text-white dark:text-slate-900 rounded-lg text-sm font-medium tracking-normal transition shadow-sm flex items-center justify-center cursor-pointer disabled:opacity-50"
-          >
-            {saving ? t.dialog.saving : isEvent ? t.dialog.submitEvent : t.dialog.submit}
-          </button>
-        </div>
+        </aside>
       </form>
     </Modal>
   );

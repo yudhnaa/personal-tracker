@@ -8,6 +8,7 @@ import { KanbanBoard } from "./kanban-board";
 import { TaskDetailDialog } from "./task-detail-dialog";
 import { TaskDialog, type ItemDialogDraft, type ItemType } from "./task-dialog";
 import type { Task, TaskStatus } from "./task-types";
+import { withTaskGoogleReminder } from "./task-google-reminder";
 import { useTodos } from "./use-todos";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
@@ -68,7 +69,12 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
   ): Promise<"saved" | "partial" | "failed"> {
     const { type, ...taskDraft } = draft;
     if (type === "task") {
-      const created = await addTask(taskDraft);
+      const created = await addTask({
+        ...taskDraft,
+        ...(googleReminder && taskDraft.googleCalendarConnectionId && taskDraft.googleCalendarId && (taskDraft.startAt || taskDraft.dueDate)
+          ? { googleEventPayload: withTaskGoogleReminder(taskDraft.googleEventPayload, googleReminder) }
+          : {}),
+      });
       if (!created) return "failed";
       try {
         await persistCreatedReminder(reminder, created.id);

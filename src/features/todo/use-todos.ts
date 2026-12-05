@@ -10,7 +10,7 @@ import { buildTaskPatch } from "./todo-mutation";
 export type TaskDraft = Pick<
   Task,
   "title" | "description" | "dueDate" | "status" | "checklist" | "googleCalendarConnectionId" | "googleCalendarAccountId" | "googleCalendarId" | "googleEventId" | "googleEventLink" | "startAt" | "endAt" | "allDay" | "location"
-> & Partial<Pick<Task, "source" | "syncStatus">>;
+> & Partial<Pick<Task, "source" | "syncStatus" | "googleEventPayload">>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

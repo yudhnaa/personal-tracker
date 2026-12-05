@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { format } from "date-fns";
-import { Bell, ChevronDown, Plus, Trash2, Users, X } from "lucide-react";
+import { CalendarDays, CheckSquare, Bell, ChevronDown, Plus, Trash2, Users, X } from "lucide-react";
+import { taskGoogleReminder, withTaskGoogleReminder } from "./task-google-reminder";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import styles from "./task-dialog-layout.module.css";
 import { cn } from "../../lib/cn";
-import { toIsoDate } from "../../lib/date";
 import { useConfirm } from "../../components/confirm-dialog";
 import { IconButton } from "../../components/icon-button";
 import { Modal } from "../../components/modal";
-import { DatePicker } from "../../components/ui/date-picker";
+import { TaskScheduleFields } from "./task-schedule-fields";
 import { TaskChecklist } from "./task-checklist";
 import { STATUS_META, TASK_STATUSES, type Task } from "./task-types";
 import { messages } from "../../lib/i18n";
@@ -187,7 +188,7 @@ function TaskDetailDialogContent({
     onPatchEvent?.({ attendees: attendeeList.filter((e) => e !== emailToRemove) });
   }
 
-  const currentReminders = isEvent ? event?.reminders : undefined;
+  const currentReminders = isEvent ? event?.reminders : taskGoogleReminder(task?.googleEventPayload);
   const reminderSelectValue = currentReminders
     ? currentReminders.useDefault
       ? "default"
@@ -197,13 +198,12 @@ function TaskDetailDialogContent({
     : "default";
 
   function handleReminderChange(val: string) {
-    if (!isEvent) return;
-    if (val === "default") {
-      onPatchEvent?.({ reminders: { useDefault: true } });
-    } else if (val === "none") {
-      onPatchEvent?.({ reminders: { useDefault: false, minutes: null } });
-    } else {
-      onPatchEvent?.({ reminders: { useDefault: false, minutes: Number(val) } });
+    const reminders = val === "default"
+      ? { useDefault: true }
+      : { useDefault: false, minutes: val === "none" ? null : Number(val) };
+    if (isEvent) onPatchEvent?.({ reminders });
+    else if (task?.googleCalendarConnectionId && task.googleCalendarId) {
+      onPatchTask?.({ googleEventPayload: withTaskGoogleReminder(task.googleEventPayload, reminders) });
     }
   }
 
@@ -277,11 +277,25 @@ function TaskDetailDialogContent({
   return (
     <Modal
       open
-      title={statusPills}
-      headerAction={headerActions}
+      title={isEvent ? t.dialog.eventType : t.dialog.taskType}
+      titleIcon={isEvent ? <CalendarDays size={17} className="text-accent-strong" /> : <CheckSquare size={17} className="text-accent-strong" />}
       onClose={onClose}
+      wide
+      className={styles.dialog}
+      footer={
+        <div className={styles.footer}>
+          <div className={styles.footerRow}>
+            {headerActions}
+            <button type="button" onClick={onClose} className={styles.secondary}>
+              {locale === "vi" ? "Đóng" : "Close"}
+            </button>
+          </div>
+        </div>
+      }
     >
-      <div className="space-y-5">
+      <div className={styles.body}>
+        <div className={styles.main}>
+          <div className={styles.title}>
         {/* Title — click to edit inline. */}
         {editingTitle ? (
           <input
@@ -308,71 +322,14 @@ function TaskDetailDialogContent({
           </button>
         )}
 
-        {/* Date & Time */}
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-faint">
-              {t.detail.dateTimeLabel}
-            </p>
-            <label className="flex items-center gap-2 text-sm text-ink-faint cursor-pointer">
-              <input
-                type="checkbox"
-                checked={currentAllDay}
-                onChange={(e) => patchDate({ allDay: e.target.checked })}
-                className="rounded border-surface-muted accent-accent"
-              />
-              {t.detail.allDayLabel}
-            </label>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            {currentAllDay ? (
-              <>
-                <DatePicker
-                  value={currentStartAt}
-                  onChange={(iso) => patchDate({ startAt: iso, dueDate: iso })}
-                  placeholder={t.detail.startDatePlaceholder}
-                />
-                <DatePicker
-                  value={currentEndAt}
-                  onChange={(iso) => patchDate({ endAt: iso })}
-                  placeholder={t.detail.endDatePlaceholder}
-                />
-              </>
-            ) : (
-              <>
-                <input
-                  type="datetime-local"
-                  value={
-                    currentStartAt && !isNaN(new Date(currentStartAt).getTime())
-                      ? format(new Date(currentStartAt), "yyyy-MM-dd'T'HH:mm")
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const date = e.target.value ? new Date(e.target.value) : null;
-                    const iso = date ? date.toISOString() : "";
-                    patchDate({ startAt: iso, dueDate: date ? toIsoDate(date) : "" });
-                  }}
-                  className="w-full flex-1 rounded-[var(--radius-inner)] bg-surface-muted px-3.5 py-2.5 text-sm text-ink outline-none transition-colors focus:bg-surface-sunken focus:ring-2 focus:ring-accent/40"
-                />
-                <input
-                  type="datetime-local"
-                  value={
-                    currentEndAt && !isNaN(new Date(currentEndAt).getTime())
-                      ? format(new Date(currentEndAt), "yyyy-MM-dd'T'HH:mm")
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const iso = e.target.value ? new Date(e.target.value).toISOString() : "";
-                    patchDate({ endAt: iso });
-                  }}
-                  className="w-full flex-1 rounded-[var(--radius-inner)] bg-surface-muted px-3.5 py-2.5 text-sm text-ink outline-none transition-colors focus:bg-surface-sunken focus:ring-2 focus:ring-accent/40"
-                />
-              </>
-            )}
-          </div>
-        </div>
-
-        {reminderTarget ? <ReminderSettingsInline target={reminderTarget} /> : null}
+          {!isEvent && <div className={styles.statuses}>{statusPills}</div>}
+          <TaskScheduleFields
+            startAt={currentStartAt}
+            endAt={currentEndAt}
+            allDay={currentAllDay}
+            onChange={patchDate}
+          />
 
         {/* Location. */}
         <div>
@@ -406,7 +363,7 @@ function TaskDetailDialogContent({
                 }
               }}
               placeholder={t.detail.descriptionPlaceholder}
-              className="w-full resize-none rounded-[var(--radius-inner)] bg-surface-sunken p-3 text-sm leading-relaxed text-ink outline-none ring-2 ring-accent/40 placeholder:text-ink-faint"
+              className={styles.description}
             />
           ) : (
             <div
@@ -420,7 +377,7 @@ function TaskDetailDialogContent({
                 }
               }}
               className={cn(
-                "block max-h-[34vh] w-full overflow-y-auto break-words rounded-[var(--radius-inner)] bg-surface-sunken p-3 text-left text-sm leading-relaxed transition-colors hover:bg-surface-muted focus:outline-none focus:ring-2 focus:ring-accent/40",
+                styles.description,
                 activeItem.description ? "prose prose-sm dark:prose-invert max-w-none text-ink" : "text-ink-faint",
               )}
             >
@@ -437,52 +394,13 @@ function TaskDetailDialogContent({
 
         {/* Checklist. */}
         {!isEvent && task && (
-          <div>
+          <div className={styles.checklist}>
             <TaskChecklist
               items={task.checklist ?? []}
               onChange={(checklist) => onPatchTask?.({ checklist })}
             />
           </div>
         )}
-
-        {/* Google Calendar */}
-        {googleCalendarConnected && (isEvent || task?.googleCalendarId || task?.dueDate || task?.startAt) ? (
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wide text-ink-faint mb-1.5 flex items-center gap-1.5">
-              {t.detail.calendarLabel}
-            </label>
-            {enabledGoogleCalendars.length ? (
-              <div className="relative">
-                <select
-                  value={
-                    isEvent
-                      ? calendarSelectValue(event?.connectionId, event?.calendarId)
-                      : calendarSelectValue(task?.googleCalendarConnectionId, task?.googleCalendarId)
-                  }
-                  onChange={(e) => handleCalendarChange(e.target.value)}
-                  className="w-full h-10 pl-3 pr-8 rounded-[var(--radius-inner)] bg-surface-sunken border border-surface-muted text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 cursor-pointer appearance-none"
-                >
-                  {!isEvent && <option value="">{t.dialog.localOnlyOption}</option>}
-                  {enabledGoogleCalendars.map((calendar) => (
-                    <option
-                      key={`${calendar.connectionId}:${calendar.id}`}
-                      value={calendarSelectValue(calendar.connectionId, calendar.id)}
-                    >
-                      {calendar.googleEmail} - {calendar.summary}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-ink-faint">
-                  <ChevronDown size={14} />
-                </div>
-              </div>
-            ) : (
-              <p className="rounded-[var(--radius-inner)] bg-surface-sunken px-3 py-2 text-sm text-ink-faint">
-                {t.dialog.noSyncedCalendars}
-              </p>
-            )}
-          </div>
-        ) : null}
 
         {/* Attendees (Google event only) */}
         {isEvent && (
@@ -537,30 +455,81 @@ function TaskDetailDialogContent({
           </div>
         )}
 
-        {/* Reminders (Google event only) */}
-        {isEvent && (
+        </div>
+        <aside className={styles.side}>
+          <p className={styles.sideHeading}>{locale === "vi" ? "Lịch & thông báo" : "Calendar & notifications"}</p>
+        {/* Google Calendar */}
+        {googleCalendarConnected && (isEvent || task?.googleCalendarId || task?.dueDate || task?.startAt) ? (
+          <div>
+            <label className="block text-xs font-medium uppercase tracking-wide text-ink-faint mb-1.5 flex items-center gap-1.5">
+              {t.detail.calendarLabel}
+            </label>
+            {enabledGoogleCalendars.length ? (
+              <div className="relative">
+                <select
+                  value={
+                    isEvent
+                      ? calendarSelectValue(event?.connectionId, event?.calendarId)
+                      : calendarSelectValue(task?.googleCalendarConnectionId, task?.googleCalendarId)
+                  }
+                  onChange={(e) => handleCalendarChange(e.target.value)}
+                  className="w-full h-10 pl-3 pr-8 rounded-[var(--radius-inner)] bg-surface-sunken border border-surface-muted text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 cursor-pointer appearance-none"
+                >
+                  {!isEvent && <option value="">{t.dialog.localOnlyOption}</option>}
+                  {enabledGoogleCalendars.map((calendar) => (
+                    <option
+                      key={`${calendar.connectionId}:${calendar.id}`}
+                      value={calendarSelectValue(calendar.connectionId, calendar.id)}
+                    >
+                      {calendar.googleEmail} - {calendar.summary}
+                    </option>
+                  ))}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-ink-faint">
+                  <ChevronDown size={14} />
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-[var(--radius-inner)] bg-surface-sunken px-3 py-2 text-sm text-ink-faint">
+                {t.dialog.noSyncedCalendars}
+              </p>
+            )}
+          </div>
+        ) : null}
+
+          {reminderTarget ? (
+            <div>
+              <p className={styles.reminderLabel}>{locale === "vi" ? "Nhắc nhở Personal Tracker" : "Personal Tracker reminder"}</p>
+              <ReminderSettingsInline target={reminderTarget} />
+            </div>
+          ) : null}
+        {/* Google reminders belong to events and calendar-linked tasks. */}
+        {(isEvent || (task?.googleCalendarConnectionId && task.googleCalendarId)) && (
           <div>
             <label className="block text-xs font-medium uppercase tracking-wide text-ink-faint mb-1.5 flex items-center gap-1.5">
               <Bell size={13} />
               {locale === "vi" ? "Nhắc nhở Google Calendar" : "Google Calendar reminder"}
             </label>
             <div className="relative">
-              <select
-                value={reminderSelectValue}
-                onChange={(e) => handleReminderChange(e.target.value)}
-                className="w-full h-10 pl-3 pr-8 rounded-[var(--radius-inner)] bg-surface-sunken border border-surface-muted text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/40 cursor-pointer appearance-none"
+            <Select value={reminderSelectValue} onValueChange={handleReminderChange}>
+              <SelectTrigger
+                data-google-reminder-trigger
+                aria-label={locale === "vi" ? "Nhắc nhở Google Calendar" : "Google Calendar reminder"}
+                className="h-8 w-full rounded-md px-2.5 py-1.5 text-xs"
               >
-                <option value="default">{t.detail.reminderOptions.default}</option>
-                <option value="none">{t.detail.reminderOptions.none}</option>
-                <option value="10">{t.detail.reminderOptions.min10}</option>
-                <option value="15">{t.detail.reminderOptions.min15}</option>
-                <option value="30">{t.detail.reminderOptions.min30}</option>
-                <option value="60">{t.detail.reminderOptions.hour1}</option>
-                <option value="1440">{t.detail.reminderOptions.day1}</option>
-              </select>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-ink-faint">
-                <ChevronDown size={14} />
-              </div>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">{t.detail.reminderOptions.default}</SelectItem>
+                <SelectItem value="none">{t.detail.reminderOptions.none}</SelectItem>
+                <SelectItem value="10">{t.detail.reminderOptions.min10}</SelectItem>
+                <SelectItem value="15">{t.detail.reminderOptions.min15}</SelectItem>
+                <SelectItem value="30">{t.detail.reminderOptions.min30}</SelectItem>
+                <SelectItem value="60">{t.detail.reminderOptions.hour1}</SelectItem>
+                <SelectItem value="1440">{t.detail.reminderOptions.day1}</SelectItem>
+              </SelectContent>
+            </Select>
+
             </div>
             <p className="mt-1.5 text-xs text-ink-faint">
               {locale === "vi"
@@ -588,7 +557,7 @@ function TaskDetailDialogContent({
             )}
           </div>
         </details>
-
+        </aside>
       </div>
     </Modal>
   );

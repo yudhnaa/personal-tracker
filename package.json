@@ -18,6 +18,7 @@
     "preview": "next start",
     "test:api-client": "node --test scripts/test-api-client.mjs",
     "test:calendar-preference": "node --test scripts/test-calendar-preference.mjs",
+    "test:task-google-reminder": "node --test scripts/test-task-google-reminder.mjs",
     "test:notifications": "node --test scripts/test-notifications.mjs",
     "test:subscriptions": "node --test scripts/test-subscriptions.mjs",
     "typecheck": "tsc --noEmit"

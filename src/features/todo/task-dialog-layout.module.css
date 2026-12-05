@@ -1,0 +1,230 @@
+/* Scoped to task/event dialogs; all colors follow the user's theme and accent. */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  max-width: 790px;
+  overflow: hidden;
+  padding: 0;
+  border-color: var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+}
+.dialog :global(.modal-header) {
+  flex: 0 0 auto;
+  gap: 10px;
+  margin: 0;
+  padding: 13px 20px;
+  border-color: var(--color-line);
+}
+.dialog :global(.modal-title) { flex: 1; }
+.dialog :global(.modal-header) > div:first-of-type { max-width: 280px; }
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 255px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.main, .side { min-width: 0; padding: 20px; }
+.main { display: flex; flex-direction: column; gap: 16px; }
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 16px;
+  border-left: 1px solid var(--color-line);
+  background: var(--color-surface-sunken);
+}
+.sideHeading {
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.dialog .body :is(input:not([type="checkbox"]), select, textarea) {
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+}
+.dialog .body :is(input:not([type="checkbox"]), select) {
+  height: 32px;
+  padding: 5px 9px;
+}
+.dialog .body select { padding-right: 28px; }
+.dialog .body textarea { min-height: 96px; padding: 9px; }
+.dialog .body :is(input, textarea)::placeholder { color: var(--color-ink-faint); }
+.dialog .body :is(input:not([type="checkbox"]), select, textarea):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.dialog .body input[type="checkbox"] { accent-color: var(--color-accent-strong); }
+.dialog .body :is(label, p, span)[class*="uppercase"] {
+  color: var(--color-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.dialog .body label { cursor: pointer; }
+.dialog .body button { cursor: pointer; }
+.dialog .body p { overflow-wrap: anywhere; }
+.dialog .body .title :is(input, button) {
+  height: auto;
+  min-height: 32px;
+  margin: 0;
+  width: 100%;
+  padding: 2px 0 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -.4px;
+  line-height: 1.4;
+}
+.title { min-width: 0; }
+.dialog .statuses { margin-top: -8px; }
+.dialog .statuses > div { gap: 4px; margin: 0; }
+.dialog .statuses button {
+  min-height: 27px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  box-shadow: none;
+}
+.scheduleHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; color: var(--color-ink-soft); font-size: 11px; font-weight: 600; }
+.allDay { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.allDay input { width: 14px; height: 14px; }
+.scheduleRows { overflow: hidden; border: 1px solid var(--color-line); border-radius: 7px; }
+.scheduleRow { display: grid; grid-template-columns: 48px minmax(0, 1fr) 92px; gap: 6px; align-items: center; padding: 7px 9px; }
+.scheduleRow + .scheduleRow { border-top: 1px solid var(--color-line); }
+.scheduleRow > span { color: var(--color-ink-soft); font-size: 11px; }
+.dialog .body .scheduleRow input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--color-surface-sunken);
+  border-color: transparent;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.scheduleRow input:disabled { cursor: not-allowed; opacity: .4; }
+.scheduleNotice { margin-top: 6px; color: var(--color-ink-soft); font-size: 11px; }
+.dialog .main :is(button[class*="w-11"], button[class*="h-9"]) {
+  width: 32px;
+  height: 32px;
+  padding: 5px;
+  border-radius: 6px;
+}
+.dialog .main input[type="email"] { flex: 1; }
+.dialog .main :global(.prose) { font-size: 13px; }
+.dialog .main [role="button"] { min-height: 96px; border: 1px solid var(--color-line); font-size: 13px; }
+.dialog .side :is(input, select, button) { font-size: 12px; }
+.dialog .side button[role="combobox"] {
+  height: 32px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: var(--color-surface);
+  padding: 5px 9px;
+  color: var(--color-ink);
+}
+.dialog .side [data-google-reminder-trigger] { box-shadow: none; }
+.dialog .side [data-google-reminder-trigger]:focus { outline: none; }
+.dialog .side [data-google-reminder-trigger]:focus-visible {
+  outline: 1px solid var(--color-line);
+  outline-offset: 2px;
+}
+.side :global([data-reminder-editor]) { padding: 0; border: 0; background: transparent; }
+.reminderLabel { margin-bottom: 6px; color: var(--color-ink-soft); font-size: 11px; font-weight: 600; }
+.side details { border: 0; border-top: 1px solid var(--color-line); border-radius: 0; }
+.side summary { padding: 10px 0; font-size: 11px; }
+.side details > div { padding: 8px 0; font-size: 12px; }
+.side p[class*="text-xs"] { font-size: 11px; line-height: 1.5; }
+.footer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+  padding: 12px 20px;
+}
+.footerRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hint { font-size: 11px; color: var(--color-ink-soft); }
+.primary, .secondary {
+  min-height: 32px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.primary { border-color: var(--color-accent-strong); background: var(--color-accent-strong); color: #fff; }
+.primary:hover { filter: brightness(.94); }
+.primary:disabled { cursor: not-allowed; opacity: .5; }
+.secondary { background: var(--color-surface); color: var(--color-ink); }
+.secondary:hover { background: var(--color-surface-hover); }
+.dialog :is(button, summary, a):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.error { margin-bottom: 10px; color: #dc2626; font-size: 12px; }
+@media (max-width: 639px) {
+  .dialog { border-radius: 9px; }
+  .dialog :global(.modal-header) { padding: 12px 16px; }
+  .body { grid-template-columns: minmax(0, 1fr); }
+  .main, .side { padding: 16px; }
+  .side { gap: 16px; border-left: 0; border-top: 1px solid var(--color-line); }
+  .footer { padding: 12px 16px; }
+  .footerRow { flex-wrap: wrap; }
+  .dialog .body .title :is(input, button) { font-size: 19px; }
+}
+
+.dialog { color-scheme: light; }
+:global(.dark) .dialog { color-scheme: dark; }
+.dialog .checklist > div:last-child > div {
+  padding: 3px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  background: transparent;
+}
+.dialog .checklist > div:last-child input:not([type="checkbox"]) {
+  height: 26px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+
+/* Editing should reveal the caret, without changing the text field's surface. */
+.dialog .body :is(input:not([type="checkbox"]), textarea) {
+  box-shadow: none;
+  transition: none;
+}
+.dialog .body .main .description {
+  display: block;
+  width: 100%;
+  height: 128px;
+  min-height: 128px;
+  margin: 0;
+  overflow-y: auto;
+  resize: none;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
+  padding: 9px;
+  color: var(--color-ink);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  transition: none;
+}
+.dialog .body .main .description > :first-child { margin-top: 0; }
+.dialog .body .main .description > :last-child { margin-bottom: 0; }
