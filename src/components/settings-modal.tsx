@@ -1,22 +1,8 @@
-import { Moon, Sun, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { cn } from "../lib/cn";
+import { Moon, Sun } from "lucide-react";
 import { LanguageSwitcher } from "./language-switcher";
-import {
-	PURGE_DAY_OPTIONS,
-	type Settings,
-} from "../lib/settings";
-import { countDoneOlderThan, purgeDoneOlderThan } from "../lib/archived-tasks";
-import { useConfirm } from "./confirm-dialog";
-import { FieldLabel, TextField } from "./form-controls";
+import type { Settings } from "../lib/settings";
+import { TextField } from "./form-controls";
 import { Modal } from "./modal";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "./ui/select";
 import { messages, type Locale } from "@/lib/i18n";
 import { GoogleCalendarSettingsPanel } from "@/features/google-calendar/google-calendar-settings-panel";
 import type { UseGoogleCalendarResult } from "@/features/google-calendar/use-google-calendar";
@@ -46,140 +32,52 @@ export function SettingsModal({
 	notifications,
 	saveError,
 }: SettingsModalProps) {
-	const confirm = useConfirm();
-	const [purgeDays, setPurgeDays] = useState(30);
-	const [purging, setPurging] = useState(false);
-	const [purgeError, setPurgeError] = useState<string | null>(null);
 	const t = messages[locale].components.settings;
-	const purgeDayLabels = t.purgeDays;
 
-	async function handlePurge() {
-		if (purging) return;
-		setPurging(true);
-		setPurgeError(null);
-		try {
-			const n = await countDoneOlderThan(purgeDays);
-			if (n === 0) {
-				await confirm({
-					title: t.noTasksTitle,
-					message: t.noTasksMessage(purgeDays),
-					confirmLabel: messages[locale].components.modal.close,
-					cancelLabel: messages[locale].components.confirm.cancel,
-				});
-				return;
-			}
-			const ok = await confirm({
-				title: t.purgeTitle(n),
-				message: t.purgeMessage(purgeDays),
-				confirmLabel: t.purgeButton,
-				danger: true,
-			});
-			if (ok) await purgeDoneOlderThan(purgeDays);
-		} catch (error) {
-			setPurgeError(error instanceof Error ? error.message : String(error));
-		} finally {
-			setPurging(false);
-		}
-	}
-
+	const vi = locale === "vi";
+	const hasSaveError = Boolean(saveError || notifications.error);
 	return (
 		<Modal
 			open={open}
 			title={t.title}
 			onClose={onClose}
+			className="settings-dialog"
+			overlayClassName="settings-overlay"
+			footer={
+				<footer className="settings-footer">
+					{hasSaveError || notifications.saving ? <p className="settings-save-status" role="status">
+						{hasSaveError ? (vi ? "Không thể lưu một số thay đổi" : "Some changes could not be saved") : (vi ? "Đang lưu…" : "Saving…")}
+					</p> : null}
+					<button type="button" className="settings-done" onClick={onClose}>{vi ? "Xong" : "Done"}</button>
+				</footer>
+			}
 		>
-			<div className="space-y-5">
-				{saveError ? (
-					<p className="rounded-[var(--radius-inner)] bg-red-50 p-3 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-200">
-						{locale === "vi" ? "Không thể lưu cài đặt: " : "Could not save settings: "}
-						{saveError}
-					</p>
-				) : null}
-				<div>
-					<FieldLabel>{t.boardTitle}</FieldLabel>
-					<TextField
-						value={settings.boardTitle}
-						placeholder={t.boardTitlePlaceholder}
-						onChange={(e) => onUpdate({ boardTitle: e.target.value })}
-					/>
-				</div>
-
-				<div>
-					<FieldLabel>{t.appearance}</FieldLabel>
-					<div className="grid grid-cols-2 gap-2">
-						<ThemeOption
-							active={settings.theme === "light"}
-							icon={<Sun size={16} />}
-							label={t.light}
-							onClick={() => onUpdate({ theme: "light" })}
-						/>
-						<ThemeOption
-							active={settings.theme === "dark"}
-							icon={<Moon size={16} />}
-							label={t.dark}
-							onClick={() => onUpdate({ theme: "dark" })}
-						/>
+			<div className="settings-body">
+				{saveError ? <p role="alert" className="settings-error">
+					{vi ? "Không thể lưu cài đặt: " : "Could not save settings: "}{saveError}
+				</p> : null}
+				<section aria-label={vi ? "Chung" : "General"}>
+					<div className="settings-preference">
+						<label htmlFor="settings-board-name" className="settings-label">{vi ? "Tên bảng" : "Board name"}</label>
+						<TextField id="settings-board-name" className="settings-control" value={settings.boardTitle} placeholder={t.boardTitlePlaceholder} onChange={(event) => onUpdate({ boardTitle: event.target.value })} />
 					</div>
-				</div>
-
-				<div>
-					<FieldLabel>{t.language}</FieldLabel>
-					<LanguageSwitcher
-						locale={locale}
-						onChange={onLocaleChange}
-					/>
-				</div>
-
-				<GoogleCalendarSettingsPanel
-					calendar={googleCalendar}
-					locale={locale}
-				/>
-
-				<NotificationSettingsPanel notifications={notifications} />
-
-				<div className="space-y-4">
-					<div>
-						<FieldLabel>{t.purgeOlder}</FieldLabel>
-						<div className="flex gap-2">
-							<div className="flex-1">
-								<Select
-									value={String(purgeDays)}
-									onValueChange={(v) => setPurgeDays(Number(v))}
-								>
-									<SelectTrigger>
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{PURGE_DAY_OPTIONS.map((o, index) => (
-											<SelectItem
-												key={o.value}
-												value={String(o.value)}
-											>
-												{purgeDayLabels[index]}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
-							<button
-								type="button"
-								onClick={handlePurge}
-								disabled={purging}
-								className="flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								<Trash2 size={13} />
-								{t.purgeButton}
-							</button>
-							</div>
-							{purgeError ? (
-								<p role="alert" className="mt-2 text-xs text-red-600">
-									{locale === "vi" ? "Không thể xóa công việc: " : "Could not purge tasks: "}
-									{purgeError}
-								</p>
-							) : null}
+					<div className="settings-preference">
+						<span id="settings-appearance-label" className="settings-label">{t.appearance}</span>
+						<div className="settings-theme-control" role="group" aria-labelledby="settings-appearance-label">
+							<ThemeOption active={settings.theme === "light"} icon={<Sun size={16} aria-hidden="true" />} label={t.light} onClick={() => onUpdate({ theme: "light" })} />
+							<ThemeOption active={settings.theme === "dark"} icon={<Moon size={16} aria-hidden="true" />} label={t.dark} onClick={() => onUpdate({ theme: "dark" })} />
 						</div>
+					</div>
+					<div className="settings-preference">
+						<label htmlFor="settings-language" className="settings-label">{t.language}</label>
+						<LanguageSwitcher id="settings-language" variant="select" locale={locale} onChange={onLocaleChange} />
+					</div>
+				</section>
+				<section className="settings-connections" aria-label={vi ? "Kết nối và nhắc nhở" : "Connections and reminders"}>
+					<GoogleCalendarSettingsPanel calendar={googleCalendar} locale={locale} />
+					<NotificationSettingsPanel notifications={notifications} />
+				</section>
 
-				</div>
 			</div>
 		</Modal>
 	);
@@ -200,12 +98,8 @@ function ThemeOption({
 		<button
 			type="button"
 			onClick={onClick}
-			className={cn(
-				"flex h-9 items-center justify-center gap-2 rounded-md border text-xs font-medium transition-colors",
-				active
-					? "border-[#15803D] bg-emerald-50/50 text-[#15803D] ring-1 ring-[#15803D]"
-					: "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-			)}
+			aria-pressed={active}
+			className="settings-theme-button"
 		>
 			{icon}
 			{label}

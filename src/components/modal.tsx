@@ -17,6 +17,11 @@ type ModalProps = {
 	headerAction?: ReactNode;
 	/** Wider dialog for multi-column content (e.g. the task detail). */
 	wide?: boolean;
+	/** Optional presentation slots; existing dialogs keep their default layout. */
+	className?: string;
+	overlayClassName?: string;
+	titleIcon?: ReactNode;
+	footer?: ReactNode;
 };
 
 const FOCUSABLE =
@@ -39,6 +44,10 @@ export function Modal({
 	children,
 	headerAction,
 	wide,
+	className,
+	overlayClassName,
+	titleIcon,
+	footer,
 }: ModalProps) {
 	const dialogRef = useRef<HTMLDivElement>(null);
 	const mounted = useSyncExternalStore(
@@ -97,7 +106,7 @@ export function Modal({
 		<AnimatePresence>
 			{open ? (
 				<motion.div
-					className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 dark:bg-black/60 p-4"
+					className={cn("fixed inset-0 z-50 grid place-items-center bg-slate-900/40 dark:bg-black/60 p-4", overlayClassName)}
 					onMouseDown={onClose}
 					initial={reduceMotion ? false : { opacity: 0 }}
 					animate={{ opacity: 1 }}
@@ -113,6 +122,7 @@ export function Modal({
 						className={cn(
 							"max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-lg outline-none",
 							wide ? "max-w-3xl" : "max-w-xl",
+							className,
 						)}
 						onMouseDown={(e) => e.stopPropagation()}
 						initial={reduceMotion ? false : { opacity: 0, scale: 0.98, y: 6 }}
@@ -120,9 +130,10 @@ export function Modal({
 						exit={{ opacity: 0, scale: 0.98, y: 6 }}
 						transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
 					>
-						<div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+						<div className="modal-header mb-4 flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+							{titleIcon}
 							{typeof title === "string" ? (
-								<h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+								<h3 className="modal-title text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
 									{title}
 								</h3>
 							) : (
@@ -141,6 +152,7 @@ export function Modal({
 							</div>
 						</div>
 						{children}
+						{footer}
 					</motion.div>
 				</motion.div>
 			) : null}

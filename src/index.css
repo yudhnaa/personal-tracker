@@ -197,3 +197,191 @@
         background: #94a3b8;
     }
 }
+
+/* Settings dialog: scoped adaptation of the supplied Local Codex design. */
+.settings-overlay { padding:24px 16px; background:#0f172a5c; backdrop-filter:blur(4px); }
+.settings-dialog {
+    --settings-muted:#526175;
+    --color-surface:#ffffff;
+    --color-surface-muted:#f8fafc;
+    --color-surface-sunken:#f8fafc;
+    --color-surface-hover:#f1f5f9;
+    --color-line:#e2e8f0;
+    --color-ink:#0f172a;
+    --color-ink-soft:#526175;
+    --color-ink-faint:#526175;
+    --color-accent:#15803d;
+    --color-btn:#0f172a;
+    --color-btn-ink:#ffffff;
+    display:flex; flex-direction:column; width:100%; max-width:600px;
+    max-height:calc(100dvh - 48px); padding:0; overflow:hidden;
+    border:1px solid var(--color-line); border-radius:12px;
+    background:var(--color-surface); color:var(--color-ink);
+    box-shadow:0 24px 72px #0f172a24; font-size:16px; line-height:1.5;
+}
+.dark .settings-dialog {
+    --settings-muted:#b2bfd0;
+    --color-surface:#111b29;
+    --color-surface-muted:#172233;
+    --color-surface-sunken:#172233;
+    --color-surface-hover:#213047;
+    --color-line:#304056;
+    --color-ink:#edf2f8;
+    --color-ink-soft:#b2bfd0;
+    --color-ink-faint:#b2bfd0;
+    --color-accent:#79dfa0;
+    --color-btn:#edf2f8;
+    --color-btn-ink:#111b29;
+    color-scheme:dark;
+}
+.settings-dialog .modal-header {
+    flex:none; gap:12px; margin:0; padding:24px 32px;
+    border-bottom:1px solid var(--color-line);
+}
+.settings-dialog .modal-title { flex:1; color:var(--color-ink); font-size:24px; font-weight:650; line-height:1.3; letter-spacing:-.6px; }
+.settings-header-symbol { display:grid; place-items:center; flex:none; width:40px; height:40px; border:1px solid var(--color-line); border-radius:8px; background:var(--color-surface-muted); color:var(--settings-muted); }
+.settings-dialog .modal-header button { display:grid; place-items:center; width:44px; height:44px; border-radius:6px; color:var(--settings-muted); }
+.settings-dialog .modal-header button svg { width:20px; height:20px; }
+.settings-dialog button, .settings-dialog input, .settings-dialog select, .settings-dialog summary { transition:background 180ms,border-color 180ms; }
+.settings-dialog :is(button,input,select,summary):focus-visible { outline:3px solid var(--color-accent); outline-offset:3px; }
+.settings-dialog button:disabled, .settings-dialog input:disabled { cursor:not-allowed; opacity:.55; }
+.settings-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:24px 32px 16px; }
+.settings-section-title { margin:0 0 8px; color:var(--settings-muted); font-size:12px; font-weight:650; letter-spacing:1.2px; text-transform:uppercase; }
+.settings-preference { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:12px 0; }
+.settings-label { font-size:16px; font-weight:500; color:var(--color-ink); }
+.settings-dialog .settings-control { flex:none; width:232px; height:auto; min-height:44px; border:1px solid var(--color-line); border-radius:6px; padding:8px 12px; background:var(--color-surface); color:var(--color-ink); font-size:14px; box-shadow:none; }
+.settings-theme-control { display:flex; flex:none; width:232px; gap:4px; padding:4px; background:var(--color-surface-muted); border:1px solid var(--color-line); border-radius:8px; }
+.settings-theme-button { display:flex; flex:1; align-items:center; justify-content:center; gap:8px; min-height:36px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--settings-muted); font-size:14px; font-weight:500; cursor:pointer; }
+.settings-theme-button:hover { background:var(--color-surface-hover); }
+.settings-theme-button[aria-pressed="true"] { background:var(--color-surface); border-color:var(--color-line); color:var(--color-ink); box-shadow:0 1px 2px #0f172a0a; }
+.settings-theme-button[aria-pressed="true"] svg { color:var(--color-accent); }
+.settings-connections { margin-top:24px; padding-top:24px; border-top:1px solid var(--color-line); }
+.settings-integration { border-bottom:1px solid var(--color-line); }
+.settings-integration > summary { display:flex; align-items:center; gap:12px; min-height:76px; padding:12px 0; list-style:none; cursor:pointer; }
+.settings-dialog summary::-webkit-details-marker { display:none; }
+.settings-integration-symbol { display:grid; place-items:center; flex:none; width:36px; height:36px; border:1px solid var(--color-line); border-radius:8px; color:var(--settings-muted); }
+.settings-integration-copy { display:grid; flex:1; min-width:0; }
+.settings-integration-name { font-size:16px; font-weight:550; }
+.settings-integration-status { font-size:13px; color:var(--settings-muted); overflow-wrap:anywhere; }
+.settings-chevron { flex:none; color:var(--settings-muted); transition:transform 180ms; }
+.settings-dialog details[open] > summary .settings-chevron { transform:rotate(90deg); }
+.settings-integration-body { padding:0 0 24px 48px; }
+.settings-integration-description { margin-bottom:16px; font-size:14px; color:var(--settings-muted); }
+.settings-calendar-account + .settings-calendar-account { padding-top:16px; border-top:1px solid var(--color-line); }
+.settings-primary-button, .settings-outline-button, .settings-done { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; border:1px solid var(--color-line); border-radius:6px; padding:8px 16px; font-size:14px; font-weight:550; cursor:pointer; }
+.settings-primary-button { background:var(--color-btn); border-color:var(--color-btn); color:var(--color-btn-ink); }
+.settings-primary-button:hover { opacity:.9; }
+.settings-outline-button, .settings-done { background:var(--color-surface); color:var(--color-ink); }
+.settings-outline-button:hover, .settings-done:hover { background:var(--color-surface-hover); }
+.settings-calendar-choice { display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 0; font-size:14px; cursor:pointer; }
+.settings-calendar-choice input { width:16px; height:16px; }
+.settings-notification-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; cursor:pointer; }
+.settings-notification-row + .settings-notification-row { border-top:1px solid var(--color-line); }
+.settings-notification-label { display:block; font-size:14px; font-weight:500; }
+.settings-helper { font-size:13px; color:var(--settings-muted); }
+.settings-notification-help { margin:16px 0; font-size:13px; line-height:1.5; color:var(--settings-muted); }
+.settings-switch { appearance:none; display:block; flex:none; position:relative; width:40px; height:24px; margin:10px 0; border:1px solid var(--settings-muted); border-radius:999px; background:var(--settings-muted); cursor:pointer; }
+.settings-switch::before { content:''; position:absolute; left:3px; top:3px; height:16px; width:16px; border-radius:50%; background:var(--color-surface); transition:transform 180ms; }
+.settings-switch:checked { background:var(--color-accent); border-color:var(--color-accent); }
+.settings-switch:checked::before { transform:translateX(16px); }
+.settings-error { margin:0 0 12px; padding:12px; border-radius:6px; background:#fff1f2; color:#b91c1c; font-size:13px; overflow-wrap:anywhere; }
+.dark .settings-error { background:#3c202a; color:#fca5a5; }
+.settings-footer { display:flex; flex:none; align-items:center; justify-content:space-between; gap:16px; padding:16px 32px; border-top:1px solid var(--color-line); background:var(--color-surface-muted); }
+.settings-save-status { display:flex; align-items:center; gap:8px; color:var(--settings-muted); font-size:12px; }
+.settings-save-status svg { flex:none; color:var(--color-accent); }
+.settings-done { flex:none; padding:8px 24px; }
+@media (max-width:767px) {
+    .settings-dialog .modal-header { padding:24px; }
+    .settings-body { padding:24px; }
+    .settings-footer { padding:16px 24px; }
+    .settings-dialog .settings-control, .settings-theme-control { width:208px; }
+    .settings-preference { gap:16px; }
+    .settings-dialog .modal-title { font-size:22px; }
+}
+@media (max-width:479px) {
+    .settings-overlay { padding:12px; }
+    .settings-dialog { max-height:calc(100dvh - 24px); }
+    .settings-dialog .modal-header { padding:16px; }
+    .settings-dialog .modal-title { font-size:20px; }
+    .settings-body { padding:16px 24px; }
+    .settings-footer { gap:8px; padding:12px 16px; }
+    .settings-preference { flex-direction:column; align-items:stretch; gap:8px; }
+    .settings-dialog .settings-control, .settings-theme-control { width:100%; }
+    .settings-theme-button { min-height:40px; }
+    .settings-integration-body { padding-left:0; }
+    .settings-connections { margin-top:16px; padding-top:16px; }
+    .settings-save-status { font-size:11px; }
+}
+
+/* Keep the reference layout, scaled to the dashboard's compact typography. */
+.settings-dialog { font-size:14px; }
+.settings-dialog .modal-header { padding-top:18px; padding-bottom:18px; }
+.settings-dialog .modal-title { font-size:20px; letter-spacing:-.4px; }
+.settings-header-symbol { width:34px; height:34px; }
+.settings-header-symbol svg { width:17px; height:17px; }
+.settings-dialog .modal-header button svg { width:17px; height:17px; }
+.settings-body { padding-top:20px; }
+.settings-section-title { font-size:11px; }
+.settings-preference { gap:20px; padding:9px 0; }
+.settings-label, .settings-integration-name { font-size:14px; }
+.settings-dialog .settings-control, .settings-theme-button, .settings-primary-button, .settings-outline-button, .settings-done { font-size:13px; }
+.settings-theme-button svg { width:14px; height:14px; }
+.settings-connections { margin-top:18px; padding-top:18px; }
+.settings-integration > summary { min-height:68px; }
+.settings-integration-symbol { width:32px; height:32px; }
+.settings-integration-symbol svg { width:17px; height:17px; }
+.settings-integration-status, .settings-helper, .settings-notification-help, .settings-integration-description { font-size:12px; }
+.settings-notification-label { font-size:13px; }
+.settings-footer { padding-top:12px; padding-bottom:12px; }
+@media (max-width:479px) {
+    .settings-dialog .modal-header { padding-top:14px; padding-bottom:14px; }
+    .settings-dialog .modal-title { font-size:18px; }
+    .settings-body { padding-top:16px; }
+    .settings-preference { gap:8px; }
+}
+
+/* Compact settings hierarchy: labels and controls carry the context. */
+.settings-dialog { max-width:560px; }
+.settings-dialog .settings-control { min-height:32px; padding:4px 10px; line-height:22px; }
+.settings-dialog .settings-theme-control { padding:2px; }
+.settings-dialog .settings-theme-button { min-height:26px; line-height:22px; }
+.settings-dialog button:is(.settings-primary-button, .settings-outline-button, .settings-done) { min-height:32px; padding:4px 12px; line-height:22px; }
+.settings-dialog .modal-header button { width:32px; height:32px; }
+.settings-dialog .settings-calendar-choice { min-height:32px; padding:4px 0; }
+.settings-dialog .settings-switch { width:34px; height:20px; }
+.settings-dialog .settings-switch::before { left:2px; top:2px; width:14px; height:14px; }
+.settings-dialog .settings-switch:checked::before { transform:translateX(14px); }
+.settings-dialog .modal-header { padding:14px 24px; }
+.settings-body { padding:14px 24px 8px; }
+.settings-preference { padding:6px 0; }
+.settings-connections { margin-top:12px; padding-top:6px; }
+.settings-integration > summary { min-height:56px; padding:8px 0; gap:10px; }
+.settings-integration-symbol { width:28px; height:28px; }
+.settings-integration-symbol svg { width:15px; height:15px; }
+.settings-integration-body { padding-bottom:14px; padding-left:38px; }
+.settings-calendar-account { display:grid; gap:8px; }
+.settings-account-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.settings-account-actions .settings-outline-button, .settings-account-actions .settings-primary-button { min-height:36px; padding:5px 10px; }
+.settings-dialog .settings-add-account-button { min-height:32px; padding:4px 10px; font-size:12px; }
+.settings-add-account-button svg { width:14px; height:14px; }
+.settings-calendar-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+.settings-integration-copy .settings-add-account-in-heading { display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:3px 7px; border:1px solid var(--color-line); border-radius:6px; background:var(--color-surface); color:var(--color-ink); font-size:11px; font-weight:500; line-height:1.2; cursor:pointer; }
+.settings-integration-copy .settings-add-account-in-heading:hover { background:var(--color-surface-hover); }
+.settings-notification-row { padding:6px 0; }
+.settings-notification-row .settings-helper { display:none; }
+.settings-switch { margin:4px 0; }
+.settings-footer { justify-content:flex-end; padding:10px 24px; }
+.settings-save-status { margin-right:auto; }
+.settings-done { min-height:36px; padding:6px 18px; }
+@media (max-width:767px) {
+    .settings-dialog .modal-header { padding:14px 20px; }
+    .settings-body { padding:14px 20px 8px; }
+    .settings-footer { padding:10px 20px; }
+}
+@media (max-width:479px) {
+    .settings-dialog .modal-header { padding:12px 16px; }
+    .settings-body { padding:12px 16px 6px; }
+    .settings-footer { padding:8px 16px; }
+    .settings-preference { padding:5px 0; }
+    .settings-integration-body { padding-left:0; }
+}

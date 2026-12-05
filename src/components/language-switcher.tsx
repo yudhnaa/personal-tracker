@@ -9,9 +9,13 @@ function persistLocale(locale: Locale) {
 export function LanguageSwitcher({
 	locale,
 	onChange,
+	variant = "segmented",
+	id,
 }: {
 	locale: Locale;
 	onChange?: (locale: Locale) => void;
+	variant?: "segmented" | "select";
+	id?: string;
 }) {
 	const labels = messages[locale].components.languageSwitcher;
 
@@ -19,6 +23,15 @@ export function LanguageSwitcher({
 		persistLocale(next);
 		onChange?.(next);
 		window.location.reload();
+	}
+
+	if (variant === "select") {
+		return (
+			<select id={id} className="settings-control" value={locale} onChange={(event) => choose(event.target.value as Locale)}>
+				<option value="en">English</option>
+				<option value="vi">Tiếng Việt</option>
+			</select>
+		);
 	}
 
 	return (
