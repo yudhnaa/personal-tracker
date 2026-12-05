@@ -77,16 +77,9 @@ export function useGoogleCalendar() {
     }
   }, [reloadConnection]);
 
-  const { data: calendarsData, isLoading: calendarsLoading, refetch: loadCalendars } = useQuery({
+  const { data: calendarsData, isLoading: calendarsLoading, error: calendarsError, refetch: loadCalendars } = useQuery({
     queryKey: ["/api/v1/google-calendar/calendars"],
-    queryFn: async () => {
-      try {
-        return await apiJson<GoogleCalendarListItem[]>("/api/v1/google-calendar/calendars");
-      } catch (err) {
-        handleError(err);
-        throw err;
-      }
-    },
+    queryFn: () => apiJson<GoogleCalendarListItem[]>("/api/v1/google-calendar/calendars"),
     enabled: connection.connected,
   });
   const calendars = calendarsData || [];
@@ -94,21 +87,25 @@ export function useGoogleCalendar() {
   const paramsString = range ? new URLSearchParams(range).toString() : "";
   const eventsQueryKey = ["/api/v1/google-calendar/events", paramsString];
 
-  const { data: eventsData, isFetching: syncing, refetch: syncNow } = useQuery({
+  const { data: eventsData, isFetching: syncing, error: eventsError, refetch: syncNow } = useQuery({
     queryKey: eventsQueryKey,
     queryFn: async () => {
-      try {
-        const syncedEvents = await apiJson<GoogleCalendarEvent[]>(`/api/v1/google-calendar/events?${paramsString}`);
-        void queryClient.invalidateQueries({ queryKey: ["/api/v1/todos"] });
-        return syncedEvents;
-      } catch (err) {
-        handleError(err);
-        throw err;
-      }
+      const syncedEvents = await apiJson<GoogleCalendarEvent[]>(`/api/v1/google-calendar/events?${paramsString}`);
+      void queryClient.invalidateQueries({ queryKey: ["/api/v1/todos"] });
+      return syncedEvents;
     },
     enabled: !!range && connection.connected,
   });
   const events = eventsData || [];
+  const readError = connection.connected ? calendarsError ?? (range ? eventsError : null) : null;
+
+  useEffect(() => {
+    if ([calendarsError, eventsError].some((reason) =>
+      reason && extractErrorMessage(reason).toLowerCase().includes("reconnect")
+    )) {
+      void reloadConnection();
+    }
+  }, [calendarsError, eventsError, reloadConnection]);
 
   useEffect(() => {
     if (!range || !connection.connected) return;
@@ -280,7 +277,7 @@ export function useGoogleCalendar() {
     loading: connectionLoading,
     calendarsLoading,
     syncing,
-    error: error ?? connectionError,
+    error: error ?? connectionError ?? (readError ? extractErrorMessage(readError) : null),
     connect,
     disconnect,
     reloadConnection,
