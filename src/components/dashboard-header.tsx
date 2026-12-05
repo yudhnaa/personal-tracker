@@ -137,7 +137,7 @@ export function DashboardHeader({
 								aria-label={t.nav.account}
 								className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-full transition-colors shadow-2xs"
 							>
-								<div className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-[10px]">
+								<div className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center font-bold text-[10px]">
 									{initial}
 								</div>
 								<span className="max-w-[140px] truncate text-slate-700 dark:text-slate-200 font-mono text-[11px]">{userEmail}</span>

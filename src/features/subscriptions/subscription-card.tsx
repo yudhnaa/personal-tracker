@@ -1,7 +1,8 @@
-import { Bell, Check, CreditCard, Loader2, Pencil, Plus, X } from "lucide-react";
+import { Check, CreditCard, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { BentoCard } from "../../components/bento-card";
 import { Tooltip } from "../../components/ui/tooltip";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { cn } from "../../lib/cn";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
@@ -21,7 +22,7 @@ const STATUS_CLASSES: Record<SubscriptionStatus, string> = {
 };
 
 const STATUS_CHIP_CLASSES: Record<SubscriptionStatus, string> = {
-  normal: "bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-[4px]",
+  normal: "bg-slate-50 text-slate-600 border border-slate-200 rounded-[4px] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
   due_soon: "bg-amber-50 text-amber-700 border border-amber-200 rounded-[4px]",
   overdue: "bg-red-50 text-red-700 border border-red-200 rounded-[4px]",
 };
@@ -121,10 +122,11 @@ export function SubscriptionCard({
         <button
           type="button"
           onClick={handleOpenAdd}
-          className="flex h-7 items-center gap-1.5 rounded-md bg-[#15803D] px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#166534] shadow-sm"
+          aria-label={t.addSubscription}
+          title={t.addSubscription}
+          className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-900 text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white shadow-sm"
         >
-          <Plus size={14} />
-          {t.addSubscription}
+          <Plus size={14} aria-hidden="true" />
         </button>
       }
     >
@@ -241,7 +243,7 @@ function SubscriptionRow({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 text-right">
+      <div className="flex shrink-0 items-center gap-3 text-right">
         <div
           className="cursor-pointer"
           onClick={onEdit}
@@ -254,46 +256,52 @@ function SubscriptionRow({
           </p>
         </div>
 
-        <Tooltip label={t.editSubscription}>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit();
-            }}
-            aria-label={t.editSubscription}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-slate-700 group-hover:opacity-100"
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={locale === "vi" ? `Thao tác cho ${subscription.name}` : `Actions for ${subscription.name}`}
+              title={locale === "vi" ? "Thao tác" : "Actions"}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 data-[state=open]:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 dark:focus-visible:ring-offset-slate-900 dark:data-[state=open]:bg-slate-800"
+            >
+              <MoreHorizontal size={18} aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            aria-label={locale === "vi" ? "Thao tác đăng ký" : "Subscription actions"}
+            className="w-36 space-y-0.5 p-1 shadow-lg"
           >
-            <Pencil size={12} />
-          </button>
-        </Tooltip>
-
-        <Tooltip label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              onReminder();
-            }}
-            aria-label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}
-            data-reminder-action="always-visible"
-            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
-          >
-            <Bell size={12} />
-            <span>{locale === "vi" ? "Nhắc" : "Remind"}</span>
-          </button>
-        </Tooltip>
-
-        <Tooltip label={t.deleteTooltip}>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={t.deleteTooltip}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-slate-700 group-hover:opacity-100"
-          >
-            <X size={13} />
-          </button>
-        </Tooltip>
+            <PopoverClose asChild>
+              <button
+                type="button"
+                onClick={onEdit}
+                className="flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none"
+              >
+                {locale === "vi" ? "Sửa" : "Edit"}
+              </button>
+            </PopoverClose>
+            <PopoverClose asChild>
+              <button
+                type="button"
+                onClick={onReminder}
+                className="flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-xs text-ink transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none"
+              >
+                {locale === "vi" ? "Nhắc" : "Remind"}
+              </button>
+            </PopoverClose>
+            <div className="my-1 border-t border-line" />
+            <PopoverClose asChild>
+              <button
+                type="button"
+                onClick={onRemove}
+                className="flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-xs text-rose-600 transition-colors hover:bg-rose-50 focus-visible:bg-rose-50 focus-visible:outline-none dark:text-rose-400 dark:hover:bg-rose-950/40 dark:focus-visible:bg-rose-950/40"
+              >
+                {locale === "vi" ? "Xóa" : "Delete"}
+              </button>
+            </PopoverClose>
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   );

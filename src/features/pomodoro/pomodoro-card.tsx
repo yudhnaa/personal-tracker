@@ -59,12 +59,19 @@ export function PomodoroCard({
             <circle cx="80" cy="80" fill="transparent" r="68" stroke="currentColor" className="text-slate-200 dark:text-slate-800" strokeWidth="4" />
             {/* Active Progress Stroke */}
             <circle
-              className="transition-all duration-1000 ease-linear"
+              className={cn(
+                "transition-all duration-1000 ease-linear",
+                p.running
+                  ? p.phase === "focus"
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : "text-sky-600 dark:text-sky-400"
+                  : "text-slate-400 dark:text-slate-500",
+              )}
               cx="80"
               cy="80"
               fill="transparent"
               r="68"
-              stroke={p.phase === "focus" ? "#15803D" : "#0284c7"}
+              stroke="currentColor"
               strokeDasharray="427.26"
               strokeDashoffset={427.26 * (1 - p.progress)}
               strokeLinecap="round"

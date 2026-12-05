@@ -69,7 +69,24 @@ export function NotesCard({
   return (
     <BentoCard
       icon={NotebookPen}
-      title={note.title || t.title}
+      title={
+        <input
+          key={note.title}
+          maxLength={120}
+          defaultValue={note.title}
+          onBlur={(e) => commitTitle(e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              e.currentTarget.value = note.title;
+              e.currentTarget.blur();
+            }
+          }}
+          aria-label={t.titleLabel}
+          placeholder={t.titleLabel}
+          className="h-7 w-full min-w-0 truncate rounded border border-transparent bg-transparent px-1 text-sm font-semibold text-slate-900 outline-none transition-colors placeholder:text-slate-400 hover:border-slate-200 focus:border-slate-400 focus:bg-white focus:ring-1 focus:ring-slate-400/20 dark:text-slate-100 dark:hover:border-slate-700 dark:focus:border-slate-500 dark:focus:bg-slate-900"
+        />
+      }
       scrollBody={false}
       className={className}
       editMode={editMode}
@@ -91,21 +108,6 @@ export function NotesCard({
       }
     >
       <div className="flex h-full min-h-0 flex-col gap-2">
-        <input
-          key={note.title}
-          maxLength={120}
-          defaultValue={note.title}
-          onBlur={(e) => commitTitle(e.currentTarget)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") {
-              e.currentTarget.value = note.title;
-              e.currentTarget.blur();
-            }
-          }}
-          aria-label={t.titleLabel}
-          className="h-8 shrink-0 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-slate-400 focus:ring-1 focus:ring-slate-400/20"
-        />
         <textarea
           maxLength={50_000}
           id={`notes-content-${note.id}`}

@@ -220,7 +220,7 @@ function HabitRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          <span className="inline-flex h-7 items-center gap-0.5 px-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400" title={t.streakDays(streak)}>
+          <span className="inline-flex h-7 items-center gap-0.5 px-1 text-[11px] font-medium text-slate-500 dark:text-slate-400" title={t.streakDays(streak)}>
             <Flame size={12} />
             {streak}
           </span>
@@ -230,7 +230,7 @@ function HabitRow({
               onClick={onReminder}
               aria-label={locale === "vi" ? "Cài đặt nhắc nhở" : "Reminder settings"}
               data-reminder-action="always-visible"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <Bell size={13} />
             </button>

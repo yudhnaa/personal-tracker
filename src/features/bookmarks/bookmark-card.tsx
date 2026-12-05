@@ -117,7 +117,7 @@ export function BookmarkCard({
                   rel="noreferrer"
                   className="flex items-center gap-2 min-w-0 flex-1"
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
                   <span className="truncate font-medium text-slate-800 dark:text-slate-100 group-hover:text-slate-900 dark:group-hover:text-white">
                     {b.title}
                   </span>

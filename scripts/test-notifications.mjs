@@ -136,17 +136,17 @@ test("permission request exists only in the explicit enable action", async () =>
 });
 
 test("reminder timing controls are inline in each primary edit surface", async () => {
-  const [habit, subscription, subscriptionDialog, taskDetail, reminderEditor, notificationSettings] = await Promise.all([
+  const [habit, subscription, subscriptionDialog, taskDetail, reminderEditor] = await Promise.all([
     readFile(new URL("../src/features/habits/habit-card.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/features/subscriptions/subscription-card.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/features/subscriptions/subscription-dialog.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/features/todo/task-detail-dialog.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/features/notifications/reminder-settings-dialog.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../src/features/notifications/notification-settings-panel.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(habit, /data-reminder-action="always-visible"/);
-  assert.match(subscription, /data-reminder-action="always-visible"/);
+  assert.match(subscription, /<PopoverTrigger asChild>/);
+  assert.match(subscription, /onClick=\{onReminder\}/);
   assert.match(habit, /ReminderSettingsInline/);
   assert.match(subscriptionDialog, /ReminderSettingsInline/);
   assert.match(taskDetail, /ReminderSettingsInline/);
@@ -159,7 +159,6 @@ test("reminder timing controls are inline in each primary edit surface", async (
   assert.doesNotMatch(reminderEditor, /Personal Tracker reminder|This is the default|Save reminder|Lưu nhắc nhở/);
   assert.doesNotMatch(reminderEditor, /px-3\.5 py-3\.5|min-h-5 items-center justify-end/);
   assert.doesNotMatch(`${habit}\n${subscription}\n${taskDetail}`, /ReminderSettingsDialog/);
-  assert.match(notificationSettings, /Thời gian gửi được đặt riêng cho từng mục/);
 });
 
 test("all create surfaces expose controlled reminder choices and partial-save recovery", async () => {

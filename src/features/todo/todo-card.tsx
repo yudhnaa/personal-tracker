@@ -152,10 +152,11 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
           <button
             type="button"
             onClick={() => openNew()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0f172a] dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 rounded-md text-xs font-semibold shadow-xs transition-colors"
+            aria-label={t.addTask}
+            title={t.addTask}
+            className="inline-flex h-7 w-7 items-center justify-center bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 rounded-md shadow-xs transition-colors"
           >
-            <Plus size={14} />
-            <span className="hidden sm:inline">{t.addTask}</span>
+            <Plus size={14} aria-hidden="true" />
           </button>
         </div>
       }

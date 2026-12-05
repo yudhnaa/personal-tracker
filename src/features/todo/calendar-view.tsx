@@ -11,7 +11,8 @@ import { cn } from "../../lib/cn";
 import { toIsoDate, todayIso } from "../../lib/date";
 import { IconButton } from "../../components/icon-button";
 import { Modal } from "../../components/modal";
-import { STATUS_META, type Task } from "./task-types";
+import { Tooltip } from "../../components/ui/tooltip";
+import type { Task } from "./task-types";
 import { messages, type Locale } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 import type { UseGoogleCalendarResult } from "../google-calendar/use-google-calendar";
@@ -273,8 +274,7 @@ export function CalendarView({
 						const dayEvents = eventsByDate.get(cell.iso) ?? [];
 						const dayItems = buildDayItems(dayTasks, dayEvents);
 						return (
-							<button
-								type="button"
+							<div
 								key={cell.iso}
 								onClick={() => {
 									setDayFilter("all");
@@ -288,7 +288,9 @@ export function CalendarView({
 										: "bg-transparent",
 								)}
 							>
-								<span
+								<button
+									type="button"
+									aria-label={formatFullDate(cell.iso, locale)}
 									className={cn(
 										"grid h-5 w-5 place-items-center rounded-full text-[11px] font-medium",
 										cell.iso === today
@@ -299,64 +301,45 @@ export function CalendarView({
 									)}
 								>
 									{cell.day}
-								</span>
+								</button>
 								<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
-									{dayItems.slice(0, 3).map((item) =>
-										item.kind === "task" ? (
-											<span
-												key={`task-${item.task.id}`}
+									{dayItems.slice(0, 3).map((item) => (
+										<Tooltip
+											key={item.kind === "task" ? `task-${item.task.id}` : `event-${item.event.connectionId}-${item.event.calendarId}-${item.event.id}`}
+											label={<CalendarItemDetails item={item} locale={locale} />}
+										>
+											<button
+												type="button"
 												onClick={(e) => {
 													e.stopPropagation();
-													onOpenTask(item.task);
+													if (item.kind === "task") onOpenTask(item.task);
+													else onOpenEvent(item.event);
 												}}
 												className={cn(
-													"flex cursor-pointer items-center justify-between gap-1 truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium leading-tight",
-													STATUS_META[item.task.status].chip,
-													item.task.status === "done" && "opacity-75",
+													"flex w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[10px] font-medium leading-tight outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
+													item.kind === "task"
+														? "border border-accent/20 bg-accent-soft text-accent-ink focus-visible:ring-accent"
+														: "bg-sky-50 text-sky-700 focus-visible:ring-sky-500 dark:bg-sky-950/50 dark:text-sky-300",
+													item.kind === "task" && item.task.status === "done" && "opacity-75",
 												)}
 											>
-												<span
-													className={cn(
-														"truncate",
-														item.task.status === "done" && "line-through",
-													)}
-												>
-													{item.task.title}
+												{item.kind === "event" && <CalendarClock size={10} className="shrink-0" aria-hidden="true" />}
+												<span className={cn("truncate", item.kind === "task" && item.task.status === "done" && "line-through")}>
+													{item.kind === "task" ? item.task.title : `${formatEventTimeRange(item.event, locale)} ${item.event.title}`}
 												</span>
-												{item.task.source === "google" && (
-													<CalendarClock
-														size={10}
-														className="shrink-0 opacity-60"
-													/>
+												{item.kind === "task" && item.task.source === "google" && (
+													<CalendarClock size={10} className="shrink-0 opacity-60" aria-hidden="true" />
 												)}
-											</span>
-										) : (
-											<span
-												key={`event-${item.event.connectionId}-${item.event.calendarId}-${item.event.id}`}
-												onClick={(e) => {
-													e.stopPropagation();
-													onOpenEvent(item.event);
-												}}
-												className="flex cursor-pointer items-center gap-1 truncate rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-violet-700 dark:bg-violet-500/15 dark:text-violet-200"
-											>
-												<CalendarClock
-													size={10}
-													className="shrink-0"
-												/>
-												<span className="truncate">
-													{formatEventTimeRange(item.event, locale)}{" "}
-													{item.event.title}
-												</span>
-											</span>
-										),
-									)}
+											</button>
+										</Tooltip>
+									))}
 									{dayItems.length > 3 ? (
 										<span className="px-1 text-[10px] text-ink-faint">
 											+{dayItems.length - 3}
 										</span>
 									) : null}
 								</div>
-							</button>
+							</div>
 						);
 					})}
 				</div>
@@ -498,7 +481,7 @@ export function CalendarView({
 								item.kind === "task" ? (
 									<article
 										key={`task-${item.task.id}`}
-										className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 p-3.5 transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs"
+										className="group flex items-center justify-between gap-3 rounded-xl border border-accent/20 bg-accent-soft/40 p-3.5 transition-all duration-150 hover:border-accent/40 hover:shadow-xs"
 									>
 										<div className="flex items-center gap-3 min-w-0 flex-1">
 											<label
@@ -542,7 +525,7 @@ export function CalendarView({
 										<span
 											className={cn(
 												"inline-flex shrink-0 items-center px-3 py-0.5 rounded-full text-xs font-medium border",
-												STATUS_META[item.task.status].chip,
+												"border border-accent/20 bg-accent-soft text-accent-ink",
 											)}
 										>
 											{t.columns[item.task.status]}
@@ -551,7 +534,7 @@ export function CalendarView({
 								) : (
 									<article
 										key={`event-${item.event.connectionId}-${item.event.calendarId}-${item.event.id}`}
-										className="group relative rounded-xl border border-[#ede9fe] dark:border-violet-900/40 bg-[#f5f3ff] dark:bg-violet-950/20 p-3.5 transition-all duration-150 hover:border-[#ddd6fe] dark:hover:border-violet-800/50 hover:shadow-xs"
+										className="group relative rounded-xl border border-sky-100 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/30 p-3.5 transition-all duration-150 hover:border-sky-200 dark:hover:border-sky-800 hover:shadow-xs"
 									>
 										<div className="flex items-center justify-between gap-3">
 											{/* Left: Icon, Title, and Time */}
@@ -562,14 +545,14 @@ export function CalendarView({
 													setDayView(null);
 												}}
 											>
-												<div className="mt-0.5 text-violet-600 dark:text-violet-400 shrink-0">
+												<div className="mt-0.5 text-sky-600 dark:text-sky-400 shrink-0">
 													<CalendarClock size={20} />
 												</div>
 												<div className="min-w-0 flex-1">
 													<h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100 leading-tight truncate">
 														{item.event.title}
 													</h4>
-													<p className="text-xs font-semibold text-violet-600 dark:text-violet-400 mt-1 truncate">
+													<p className="text-xs font-semibold text-sky-700 dark:text-sky-300 mt-1 truncate">
 														{formatEventTimeRange(item.event, locale)}
 														{item.event.location ? ` • ${item.event.location}` : ""}
 													</p>
@@ -577,7 +560,7 @@ export function CalendarView({
 											</div>
 											{/* Right: Google badge & Convert to task action */}
 											<div className="flex flex-col items-end gap-1.5 shrink-0">
-												<span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-medium text-violet-700 dark:text-violet-300 bg-white/95 dark:bg-violet-900/40 border border-violet-200/90 dark:border-violet-800/50 shadow-2xs">
+												<span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-medium text-sky-700 dark:text-sky-300 bg-white/95 dark:bg-sky-900/40 border border-sky-200/90 dark:border-sky-800/50 shadow-2xs">
 													{t.calendar.googleEvent}
 												</span>
 												{onConvertEvent ? (
@@ -587,10 +570,10 @@ export function CalendarView({
 															e.stopPropagation();
 															void handleConvertSingle(item.event);
 														}}
-														className="text-[12px] font-medium text-violet-600/90 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 flex items-center gap-1 transition-colors hover:underline pt-0.5 active:scale-95"
+														className="text-[12px] font-medium text-sky-700 dark:text-sky-400 hover:text-sky-900 dark:hover:text-sky-200 flex items-center gap-1 transition-colors hover:underline pt-0.5 active:scale-95"
 														title={t.calendar.convertToTask}
 													>
-														<ListChecks size={13} className="text-violet-500 dark:text-violet-400" />
+														<ListChecks size={13} className="text-sky-600 dark:text-sky-400" />
 														<span>{t.calendar.convertToTask}</span>
 													</button>
 												) : null}
@@ -608,6 +591,50 @@ export function CalendarView({
 				</div>
 			</Modal>
 		</>
+	);
+}
+
+function CalendarItemDetails({ item, locale }: { item: DayItem; locale: Locale }) {
+	const t = messages[locale].features.todo;
+	const vi = locale === "vi";
+	const task = item.kind === "task" ? item.task : null;
+	const event = item.kind === "event" ? item.event : null;
+	const title = task?.title ?? event?.title;
+	const description = task?.description ?? event?.description;
+	const location = task?.location ?? event?.location;
+	const checklist = task?.checklist ?? [];
+
+	return (
+		<div className="w-64 max-w-[calc(100vw-48px)] space-y-2 p-1.5 text-left text-xs leading-relaxed">
+			<div className="flex items-center gap-1.5 text-[10px] font-medium opacity-75">
+				<span className={cn("h-1.5 w-1.5 rounded-full", task ? "bg-emerald-400" : "bg-sky-400")} />
+				{task ? (vi ? "Công việc" : "Task") : (vi ? "Sự kiện" : "Event")}
+				{task && <span>· {t.columns[task.status]}</span>}
+			</div>
+			<p className="break-words text-sm font-semibold">{title}</p>
+			<div className="space-y-1 font-normal opacity-90">
+				{event && (
+					<p>
+						{formatFullDate(calendarDateKey(event.start, event.allDay), locale)}
+						<br />
+						{formatEventTimeRange(event, locale)}
+					</p>
+				)}
+				{task?.startAt && (
+					<p>
+						{vi ? "Bắt đầu" : "Starts"}: {formatFullDate(calendarDateKey(task.startAt, !!task.allDay), locale)}
+						{!task.allDay && ` · ${formatEventTime(task.startAt, locale)}`}
+						{!task.allDay && task.endAt && ` – ${formatEventTime(task.endAt, locale)}`}
+					</p>
+				)}
+				{task?.dueDate && <p>{vi ? "Hạn" : "Due"}: {formatFullDate(task.dueDate, locale)}</p>}
+				{location && <p className="break-words">{vi ? "Địa điểm" : "Location"}: {location}</p>}
+				{checklist.length > 0 && (
+					<p>{vi ? "Việc phụ" : "Subtasks"}: {checklist.filter((entry) => entry.done).length}/{checklist.length}</p>
+				)}
+			</div>
+			{description && <p className="line-clamp-4 whitespace-pre-wrap break-words border-t border-current/20 pt-2 font-normal opacity-90">{description}</p>}
+		</div>
 	);
 }
 
