@@ -1,3 +1,4 @@
+import type { ReminderSettingsPatch } from "../notifications/reminder-settings";
 import { apiJson, ClientSessionChangedError } from "../../lib/api-client";
 import {
   sortSubscriptions,
@@ -23,11 +24,11 @@ export function useSubscriptions() {
     [],
   );
 
-  async function addSubscription(draft: SubscriptionDraft) {
+  async function addSubscription(draft: SubscriptionDraft, reminderSettings?: ReminderSettingsPatch) {
     const existingIds = new Set(subscriptions.map((item) => item.id));
     const next = await apiJson<Subscription[]>("/api/v1/subscriptions", {
       method: "POST",
-      body: JSON.stringify(draft),
+      body: JSON.stringify({ ...draft, ...(reminderSettings ? { reminderSettings } : {}) }),
     });
     setData(sortSubscriptions(next));
     return next.find((item) => !existingIds.has(item.id)) ?? null;

@@ -87,46 +87,9 @@ export function ReminderSettingsInline({
     };
   }, [calendarId, connectionId, eventId, itemId, itemType, targetKey, vi]);
 
-  useEffect(() => {
-    if (loading || saveStatus !== "saving") return;
-    if (currentSettings.itemType === "habit" && currentSettings.activeDays.length === 0) return;
-
-    const patch = reminderSettingsPatch(currentSettings);
-    const signature = JSON.stringify(patch);
-    if (signature === lastPersistedRef.current) return;
-
-    const revision = ++saveRevisionRef.current;
-    const timer = window.setTimeout(() => {
-      void updateReminderSettings(
-        itemType,
-        itemId,
-        patch,
-        connectionId && calendarId && eventId ? { connectionId, calendarId, eventId } : undefined,
-      )
-        .then((value) => {
-          if (revision !== saveRevisionRef.current) return;
-          lastPersistedRef.current = signature;
-          setSettings(value);
-          setSettingsTargetKey(targetKey);
-          setErrorState(null);
-          setSaveStatus("saved");
-        })
-        .catch((reason) => {
-          if (revision !== saveRevisionRef.current) return;
-          setErrorState({
-            targetKey,
-            message: message(reason, vi ? "Không thể tự động lưu nhắc nhở." : "Could not auto-save reminder settings."),
-          });
-          setSaveStatus("idle");
-        });
-    }, 450);
-
-    return () => window.clearTimeout(timer);
-  }, [calendarId, connectionId, currentSettings, eventId, itemId, itemType, loading, saveStatus, targetKey, vi]);
-
   function changeSettings(next: ReminderSettings) {
     if (loading) return;
-    saveRevisionRef.current += 1;
+    const revision = ++saveRevisionRef.current;
     setSettings(next);
     if (next.itemType === "habit" && next.activeDays.length === 0) {
       setErrorState({
@@ -137,7 +100,31 @@ export function ReminderSettingsInline({
       return;
     }
     setErrorState(null);
-    setSaveStatus(settingsSignature(next) === lastPersistedRef.current ? "saved" : "saving");
+    const signature = settingsSignature(next);
+    if (signature === lastPersistedRef.current && saveStatus !== "saving") {
+      setSaveStatus("saved");
+      return;
+    }
+    setSaveStatus("saving");
+    // The write belongs to the shared queue, so closing this editor cannot cancel it.
+    void updateReminderSettings(itemType, itemId, reminderSettingsPatch(next),
+      connectionId && calendarId && eventId ? { connectionId, calendarId, eventId } : undefined)
+      .then((value) => {
+        if (revision !== saveRevisionRef.current) return;
+        lastPersistedRef.current = signature;
+        setSettings(value);
+        setSettingsTargetKey(targetKey);
+        setErrorState(null);
+        setSaveStatus("saved");
+      })
+      .catch((reason) => {
+        if (revision !== saveRevisionRef.current) return;
+        setErrorState({
+          targetKey,
+          message: message(reason, vi ? "Không thể tự động lưu nhắc nhở." : "Could not auto-save reminder settings."),
+        });
+        setSaveStatus("idle");
+      });
   }
 
   return (

@@ -15,7 +15,7 @@ import { useLocale } from "../../components/locale-provider";
 import type { UseGoogleCalendarResult } from "../google-calendar/use-google-calendar";
 import type { GoogleCalendarEvent } from "../google-calendar/types";
 import type { GoogleCalendarEventReminders } from "../google-calendar/types";
-import { persistCreatedReminder, type ReminderSettings } from "../notifications/reminder-settings";
+import { type ReminderSettings } from "../notifications/reminder-settings";
 
 type View = "board" | "calendar";
 const subscribeToHydration = () => () => undefined;
@@ -87,19 +87,8 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
         connectionId: draft.googleCalendarConnectionId!,
         calendarId: draft.googleCalendarId!,
         reminders: googleReminder,
-      });
-      if (!created) return "failed";
-      try {
-        await persistCreatedReminder(reminder, created.id, {
-          connectionId: created.connectionId,
-          calendarId: created.calendarId,
-          eventId: created.id,
-        });
-        return "saved";
-      } catch {
-        setDetailEvent(created);
-        return "partial";
-      }
+      }, { enabled: reminder.enabled, offsetMinutes: reminder.offsetMinutes });
+      return created ? "saved" : "failed";
     }
   }
 

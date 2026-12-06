@@ -186,12 +186,12 @@ export function useGoogleCalendar() {
     }
   }
 
-  async function createEvent(draft: GoogleCalendarEventDraft) {
+  async function createEvent(draft: GoogleCalendarEventDraft, reminderSettings?: { enabled: boolean; offsetMinutes: number | null }) {
     setError(null);
     try {
       const created = await apiJson<GoogleCalendarEvent>("/api/v1/google-calendar/events", {
         method: "POST",
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, ...(reminderSettings ? { reminderSettings } : {}) }),
       });
       queryClient.setQueryData<GoogleCalendarEvent[]>(eventsQueryKey, (current = []) => upsertEvent(current, created));
       return created;

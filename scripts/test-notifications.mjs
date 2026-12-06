@@ -11,25 +11,35 @@ async function importWithApiStub(relativePath) {
   const directory = await mkdtemp(join(tmpdir(), "pt-notification-test-"));
   const source = (await readFile(new URL(relativePath, import.meta.url), "utf8"))
     .replace(/from "\.\.\/\.\.\/lib\/api-client";/, 'from "./api-client.mjs";');
-  const compiled = ts.transpileModule(source, {
+  const compiled = ts.transpileModule(source.replace('"../../lib/client-cache"', '"./client-cache.mjs"'), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   await Promise.all([
     writeFile(join(directory, "module.mjs"), compiled),
+    writeFile(join(directory, "client-cache.mjs"), `
+      export let scope = { subject: "account-a", generation: 1 };
+      export function captureClientCacheScope() { return { ...scope }; }
+      export function isClientCacheScopeCurrent(value) { return value.subject === scope.subject && value.generation === scope.generation; }
+      export function switchAccount() { scope = { subject: "account-b", generation: 2 }; }
+    `),
     writeFile(join(directory, "api-client.mjs"), `
+      export class ClientSessionChangedError extends Error {}
+      export let responder = null;
+      export function setResponder(value) { responder = value; }
       export const calls = [];
       export let failure = null;
       export function failNext(error) { failure = error; }
       export async function apiJson(path, init) {
         calls.push({ path, init });
         if (failure) { const error = failure; failure = null; throw error; }
-        return {};
+        return responder ? responder(path, init) : {};
       }
     `),
   ]);
   return {
     module: await import(`${pathToFileURL(join(directory, "module.mjs")).href}?${crypto.randomUUID()}`),
     api: await import(pathToFileURL(join(directory, "api-client.mjs")).href),
+    cache: await import(pathToFileURL(join(directory, "client-cache.mjs")).href),
   };
 }
 
@@ -57,6 +67,73 @@ test("approved reminder defaults and options stay aligned with the backend contr
     api.calls[0].path,
     "/api/v1/reminders/event/by-google-id?connectionId=connection-1&calendarId=primary&eventId=google-event-1",
   );
+});
+
+test("reminder writes survive editor closure, serialize selections, and recover after errors", async () => {
+  const { module, api } = await importWithApiStub("../src/features/notifications/reminder-settings.ts");
+  let release;
+  api.setResponder(() => new Promise((resolve) => { release = resolve; }));
+  const first = module.updateReminderSettings("todo", "task-1", { enabled: true, offsetMinutes: 10 });
+  const second = module.updateReminderSettings("todo", "task-1", { enabled: false, offsetMinutes: 0 });
+  await new Promise(setImmediate);
+  assert.equal(api.calls.length, 1, "later selection must not overtake the first request");
+  // The editor may unmount now: the shared queue must finish both writes.
+  api.setResponder(null);
+  release({});
+  await Promise.all([first, second]);
+  assert.equal(api.calls.length, 2);
+  assert.deepEqual(JSON.parse(api.calls[1].init.body), { enabled: false, offsetMinutes: 0 });
+  api.failNext(new Error("offline"));
+  const failed = module.updateReminderSettings("todo", "task-1", { offsetMinutes: 5 });
+  const recovered = module.updateReminderSettings("todo", "task-1", { offsetMinutes: 0 });
+  await assert.rejects(failed, /offline/);
+  await recovered;
+  assert.equal(JSON.parse(api.calls.at(-1).init.body).offsetMinutes, 0);
+});
+
+test("reopening a reminder editor waits for its pending save before reading", async () => {
+  const { module, api } = await importWithApiStub("../src/features/notifications/reminder-settings.ts");
+  let release;
+  api.setResponder(() => new Promise((resolve) => { release = resolve; }));
+  const write = module.updateReminderSettings("todo", "task-1", { offsetMinutes: 0 });
+  const read = module.getReminderSettings("todo", "task-1");
+  await new Promise(setImmediate);
+  assert.equal(api.calls.length, 1);
+  api.setResponder(null);
+  release({});
+  await Promise.all([write, read]);
+  assert.equal(api.calls.length, 2);
+  assert.equal(api.calls[1].init, undefined, "the read must happen only after the write");
+});
+
+test("queued reminder writes never use a new account session", async () => {
+  const { module, api, cache } = await importWithApiStub("../src/features/notifications/reminder-settings.ts");
+  let release;
+  api.setResponder(() => new Promise((resolve) => { release = resolve; }));
+  const first = module.updateReminderSettings("todo", "task-1", { offsetMinutes: 10 });
+  const queued = module.updateReminderSettings("todo", "task-1", { offsetMinutes: 0 });
+  const rejected = assert.rejects(queued, api.ClientSessionChangedError);
+  await new Promise(setImmediate);
+  cache.switchAccount();
+  release({});
+  await first;
+  await rejected;
+  assert.equal(api.calls.length, 1);
+});
+
+test("closing reminder editor cannot cancel a selected change before dispatch", async () => {
+  const source = await readFile(new URL("../src/features/notifications/reminder-settings-dialog.tsx", import.meta.url), "utf8");
+  const ast = ts.createSourceFile("editor.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const component = ast.statements.find((n) => ts.isFunctionDeclaration(n) && n.name?.text === "ReminderSettingsInline");
+  const handler = component.body.statements.find((n) => ts.isFunctionDeclaration(n) && n.name?.text === "changeSettings");
+  const compiled = ts.transpileModule(handler.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const calls = [];
+  const noop = () => {};
+  const names = ["loading", "saveRevisionRef", "setSettings", "setErrorState", "settingsSignature", "lastPersistedRef", "saveStatus", "setSaveStatus", "updateReminderSettings", "itemType", "itemId", "reminderSettingsPatch", "connectionId", "calendarId", "eventId"];
+  const change = Function(...names, compiled + ";return changeSettings;")(false, { current: 0 }, noop, noop, JSON.stringify, { current: "" }, "idle", noop, (...args) => { calls.push(args); return new Promise(() => {}); }, "todo", "task-1", (s) => ({ enabled: s.enabled, offsetMinutes: s.offsetMinutes }), null, null, null);
+  change({ itemType: "todo", enabled: true, offsetMinutes: 0 });
+  assert.equal(calls.length, 1, "the handler must dispatch before returning, even if the editor closes immediately");
+  assert.deepEqual(calls[0][2], { enabled: true, offsetMinutes: 0 });
 });
 
 test("authenticated dashboard syncs the browser IANA timezone idempotently", async () => {
@@ -152,7 +229,7 @@ test("reminder timing controls are inline in each primary edit surface", async (
   assert.match(taskDetail, /ReminderSettingsInline/);
   assert.match(reminderEditor, /data-reminder-editor="inline"/);
   assert.match(reminderEditor, /Auto-saving/);
-  assert.match(reminderEditor, /setTimeout\(\(\) =>/);
+  assert.doesNotMatch(reminderEditor, /setTimeout\(\(\) =>/);
   assert.match(reminderEditor, /px-2\.5 py-2/);
   assert.match(reminderEditor, /h-8 w-full rounded-md px-2\.5 py-1\.5 text-xs/);
   assert.doesNotMatch(reminderEditor, /<Modal|import \{ Modal \}/);
@@ -161,7 +238,7 @@ test("reminder timing controls are inline in each primary edit surface", async (
   assert.doesNotMatch(`${habit}\n${subscription}\n${taskDetail}`, /ReminderSettingsDialog/);
 });
 
-test("all create surfaces expose controlled reminder choices and partial-save recovery", async () => {
+test("all create surfaces submit controlled reminder choices with their creation", async () => {
   const [taskDialog, todoCard, habitCard, subscriptionDialog, subscriptionCard, fields] = await Promise.all([
     readFile(new URL("../src/features/todo/task-dialog.tsx", import.meta.url), "utf8"),
     readFile(new URL("../src/features/todo/todo-card.tsx", import.meta.url), "utf8"),
@@ -196,10 +273,10 @@ test("all create surfaces expose controlled reminder choices and partial-save re
   assert.match(fields, /min-w-0 max-w-full overflow-hidden/);
   assert.match(fields, /aria-label=\{vi \? "Giờ nhắc" : "Reminder time"\}/);
   assert.match(subscriptionDialog, /defaultReminderSettings\("subscription", initial\?\.id \?\? "new"\)/);
-  assert.match(`${todoCard}\n${habitCard}\n${subscriptionCard}`, /persistCreatedReminder/);
-  assert.match(todoCard, /return "partial"/);
-  assert.match(subscriptionCard, /return "partial"/);
-  assert.match(habitCard, /The habit was created, but its reminder could not be saved/);
+  assert.doesNotMatch(`${todoCard}\n${habitCard}\n${subscriptionCard}`, /persistCreatedReminder/);
+  assert.match(todoCard, /enabled: reminder.enabled, offsetMinutes: reminder.offsetMinutes/);
+  assert.match(subscriptionCard, /addSubscription\(draft, reminderSettingsPatch\(reminder\)\)/);
+  assert.match(habitCard, /addHabit\(draft, reminderSettingsPatch\(createReminder\)\)/);
   assert.doesNotMatch(`${taskDialog}\n${habitCard}\n${subscriptionDialog}`, /Notification\.requestPermission/);
 });
 

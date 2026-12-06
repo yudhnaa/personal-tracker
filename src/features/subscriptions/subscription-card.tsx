@@ -6,7 +6,8 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "../../com
 import { cn } from "../../lib/cn";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
-import { persistCreatedReminder, type ReminderSettings } from "../notifications/reminder-settings";
+import { type ReminderSettings } from "../notifications/reminder-settings";
+import { reminderSettingsPatch } from "../notifications/reminder-settings-dialog";
 import { SubscriptionDialog } from "./subscription-dialog";
 import {
   useSubscriptions,
@@ -70,14 +71,8 @@ export function SubscriptionCard({
       await updateSubscription(editingSubscription.id, draft);
       return "saved";
     } else {
-      const created = await addSubscription(draft);
-      if (!created) return "failed";
-      try {
-        await persistCreatedReminder(reminder, created.id);
-        return "saved";
-      } catch {
-        return "partial";
-      }
+      const created = await addSubscription(draft, reminderSettingsPatch(reminder));
+      return created ? "saved" : "failed";
     }
   }
 

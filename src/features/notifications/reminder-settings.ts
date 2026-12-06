@@ -1,4 +1,5 @@
-import { apiJson } from "../../lib/api-client";
+import { captureClientCacheScope, isClientCacheScopeCurrent } from "../../lib/client-cache";
+import { apiJson, ClientSessionChangedError } from "../../lib/api-client";
 
 export type ReminderItemType = "subscription" | "todo" | "event" | "habit";
 export type EventReminderIdentity = {
@@ -94,13 +95,19 @@ export function defaultReminderSettings(
   };
 }
 
-export function getReminderSettings(
+export async function getReminderSettings(
   itemType: ReminderItemType,
   itemId: string,
   eventIdentity?: EventReminderIdentity,
 ) {
-  return apiJson<ReminderSettings>(reminderPath(itemType, itemId, eventIdentity));
+  const scope = captureClientCacheScope();
+  const path = reminderPath(itemType, itemId, eventIdentity);
+  await pendingReminderWrites.get(JSON.stringify([scope, path]));
+  if (!isClientCacheScopeCurrent(scope)) throw new ClientSessionChangedError();
+  return apiJson<ReminderSettings>(path);
 }
+
+const pendingReminderWrites = new Map<string, Promise<ReminderSettings>>();
 
 export function updateReminderSettings(
   itemType: ReminderItemType,
@@ -108,10 +115,21 @@ export function updateReminderSettings(
   patch: ReminderSettingsPatch,
   eventIdentity?: EventReminderIdentity,
 ) {
-  return apiJson<ReminderSettings>(reminderPath(itemType, itemId, eventIdentity), {
-    method: "PATCH",
-    body: JSON.stringify(patch),
+  const scope = captureClientCacheScope();
+  const path = reminderPath(itemType, itemId, eventIdentity);
+  const key = JSON.stringify([scope, path]);
+  const body = JSON.stringify(patch);
+  const previous = pendingReminderWrites.get(key);
+  const result = (previous ?? Promise.resolve()).catch(() => undefined).then(() => {
+    if (!isClientCacheScopeCurrent(scope)) throw new ClientSessionChangedError();
+    return apiJson<ReminderSettings>(path, { method: "PATCH", body });
   });
+  pendingReminderWrites.set(key, result);
+  const cleanup = () => {
+    if (pendingReminderWrites.get(key) === result) pendingReminderWrites.delete(key);
+  };
+  void result.then(cleanup, cleanup);
+  return result;
 }
 
 export async function persistCreatedReminder(

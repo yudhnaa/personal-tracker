@@ -1,3 +1,4 @@
+import type { ReminderSettingsPatch } from "../notifications/reminder-settings";
 import { toIsoDate, todayIso } from "../../lib/date";
 import { apiJson } from "../../lib/api-client";
 import { useApiState } from "../../lib/use-api-state";
@@ -16,7 +17,7 @@ export function useHabits() {
     [],
   );
 
-  async function addHabit(name: string): Promise<Habit | null> {
+  async function addHabit(name: string, reminderSettings?: ReminderSettingsPatch): Promise<Habit | null> {
     const clean = name.trim();
     if (!clean) return null;
     try {
@@ -24,7 +25,7 @@ export function useHabits() {
       const next = await commit(
         apiJson<Habit[]>("/api/v1/habits", {
           method: "POST",
-          body: JSON.stringify({ name: clean }),
+          body: JSON.stringify({ name: clean, ...(reminderSettings ? { reminderSettings } : {}) }),
         }),
       );
       setHabits(next);
