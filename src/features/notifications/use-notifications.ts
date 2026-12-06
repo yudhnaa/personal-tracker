@@ -1,9 +1,9 @@
+import { requiresHomeScreenInstallation } from "./push-environment";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiJson } from "../../lib/api-client";
 import {
   messagingAvailability,
-  showForegroundNotification,
   startFirebaseMessaging,
   type MessagingAvailability,
   type MessagingSession,
@@ -23,6 +23,7 @@ export type PushState =
   | "prompt"
   | "enabled"
   | "blocked"
+  | "install-required"
   | "unsupported"
   | "unconfigured"
   | "insecure"
@@ -58,7 +59,6 @@ export function useNotifications(accountId: string) {
       onUnregistered: async () => {
         await deactivateCurrentNotificationDevice();
       },
-      onForegroundMessage: showForegroundNotification,
       onError: (reason) => {
         setPushState("error");
         setError(errorMessage(reason));
@@ -122,6 +122,10 @@ export function useNotifications(accountId: string) {
   }, [accountId]);
 
   const enablePush = useCallback(async () => {
+    if (requiresHomeScreenInstallation()) {
+      setPushState("install-required");
+      return;
+    }
     if (typeof window === "undefined" || !("Notification" in window)) {
       setPushState("unsupported");
       return;

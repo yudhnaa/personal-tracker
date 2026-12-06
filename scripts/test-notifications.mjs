@@ -203,7 +203,7 @@ test("all create surfaces expose controlled reminder choices and partial-save re
   assert.doesNotMatch(`${taskDialog}\n${habitCard}\n${subscriptionDialog}`, /Notification\.requestPermission/);
 });
 
-test("service worker displays background messages and constrains click navigation to this origin", async () => {
+test("service worker displays foreground/background messages once and constrains click navigation to this origin", async () => {
   const listeners = new Map();
   const shown = [];
   const posted = [];
@@ -238,7 +238,8 @@ test("service worker displays background messages and constrains click navigatio
     waitUntil: (promise) => { pushWork = promise; },
   });
   await pushWork;
-  assert.equal(shown.length, 1);
+  assert.equal(shown.length, 2);
+  assert.equal(shown[1][0], "Task");
   assert.equal(posted.length, 1);
   assert.equal(posted[0].type, "PERSONAL_TRACKER_FCM_PUSH");
   assert.equal(posted[0].payload.notification.title, "Task");

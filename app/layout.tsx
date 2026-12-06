@@ -6,6 +6,12 @@ import { LocaleProvider } from "@/components/locale-provider";
 export const metadata: Metadata = {
   title: "Personal Tracker",
   description: "A private Bento-grid dashboard for everyday planning.",
+  applicationName: "Personal Tracker",
+  appleWebApp: {
+    capable: true,
+    title: "Personal Tracker",
+    statusBarStyle: "default",
+  },
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
   },

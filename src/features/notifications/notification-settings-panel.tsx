@@ -38,7 +38,7 @@ export function NotificationSettingsPanel({ notifications }: { notifications: No
             label={vi ? "Thông báo đẩy" : "Push notifications"}
             description={pushDescription(pushState, vi)}
             checked={preferences.pushEnabled}
-            disabled={saving || pushState === "unsupported" || pushState === "unconfigured" || pushState === "insecure"}
+            disabled={saving || pushState === "install-required" || pushState === "unsupported" || pushState === "unconfigured" || pushState === "insecure"}
             onChange={(pushEnabled) => {
               if (pushEnabled && pushState !== "enabled") void notifications.enablePush();
               else void notifications.updatePreferences({ pushEnabled });
@@ -47,10 +47,22 @@ export function NotificationSettingsPanel({ notifications }: { notifications: No
         </div>
       )}
 
+      {pushState === "install-required" ? (
+        <div className="rounded-md border border-line bg-surface-muted px-3 py-2.5 text-xs text-ink-soft" role="note">
+          <p className="font-semibold text-ink">{vi ? "Bật thông báo trên iPhone / iPad" : "Enable notifications on iPhone / iPad"}</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4">
+            <li>{vi ? "Mở Personal Tracker bằng Safari, rồi bấm Chia sẻ." : "Open Personal Tracker in Safari, then tap Share."}</li>
+            <li>{vi ? "Chọn Thêm vào Màn hình chính. Bật Mở dưới dạng ứng dụng web nếu có tùy chọn này." : "Choose Add to Home Screen. Turn on Open as Web App if shown."}</li>
+            <li>{vi ? "Mở app từ icon mới. Vào Cài đặt → Thông báo, bật Thông báo đẩy rồi chọn Cho phép." : "Open the new app icon. Go to Settings → Notifications, enable Push notifications, then choose Allow."}</li>
+          </ol>
+          <p className="mt-2">{vi ? "Yêu cầu iOS / iPadOS 16.4 trở lên và kết nối HTTPS." : "Requires iOS / iPadOS 16.4 or later and HTTPS."}</p>
+        </div>
+      ) : null}
+
       {pushState === "blocked" ? (
         <div className="flex gap-2 rounded-md bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
           <BellOff size={14} className="mt-0.5 shrink-0" />
-          <p>{vi ? "Thông báo đã bị chặn. Hãy mở quyền thông báo trong cài đặt của trình duyệt; ứng dụng sẽ không hỏi lại." : "Notifications are blocked. Enable them in your browser settings; the app will not prompt again."}</p>
+          <p>{vi ? "Thông báo đã bị chặn. Hãy mở quyền thông báo trong cài đặt thiết bị hoặc trình duyệt; ứng dụng sẽ không hỏi lại." : "Notifications are blocked. Enable them in your device or browser settings; the app will not prompt again."}</p>
         </div>
       ) : null}
 
@@ -78,6 +90,7 @@ function PreferenceRow({ label, description, checked, disabled, onChange }: { la
 }
 
 function pushDescription(state: string, vi: boolean) {
+  if (state === "install-required") return vi ? "Cần mở app từ Màn hình chính" : "Open the app from your Home Screen";
   if (state === "enabled") return vi ? "Đã kết nối trên trình duyệt này" : "Connected on this browser";
   if (state === "blocked") return vi ? "Bị chặn bởi trình duyệt" : "Blocked by browser";
   if (state === "loading") return vi ? "Đang kết nối…" : "Connecting…";

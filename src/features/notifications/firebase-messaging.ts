@@ -1,3 +1,4 @@
+import { requiresHomeScreenInstallation } from "./push-environment";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import {
   getMessaging,
@@ -9,7 +10,7 @@ import {
   type Messaging,
 } from "firebase/messaging";
 
-export type MessagingAvailability = "ready" | "unsupported" | "unconfigured" | "insecure";
+export type MessagingAvailability = "ready" | "unsupported" | "unconfigured" | "insecure" | "install-required";
 
 type MessagingCallbacks = {
   onRegistered: (installationId: string) => void | Promise<void>;
@@ -24,6 +25,7 @@ export type MessagingSession = {
 
 export async function messagingAvailability(): Promise<MessagingAvailability> {
   if (typeof window === "undefined" || !window.isSecureContext) return "insecure";
+  if (requiresHomeScreenInstallation()) return "install-required";
   if (!(await isSupported())) return "unsupported";
   return firebaseConfig() && process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ? "ready" : "unconfigured";
 }
@@ -74,33 +76,6 @@ function isForegroundMessage(value: unknown): value is {
     && "payload" in value
     && typeof value.payload === "object"
     && value.payload !== null;
-}
-
-export function showForegroundNotification(payload: MessagePayload) {
-  if (typeof window === "undefined" || Notification.permission !== "granted") return;
-  const title = payload.notification?.title || payload.data?.title || "Personal Tracker";
-  const body = payload.notification?.body || payload.data?.body || "";
-  const targetUrl = safeTargetUrl(payload.fcmOptions?.link || payload.data?.targetUrl);
-  const notification = new Notification(title, {
-    body,
-    icon: payload.notification?.icon || "/logo.png",
-    tag: payload.data?.requestId || payload.messageId,
-  });
-  notification.onclick = () => {
-    window.focus();
-    if (targetUrl) window.location.assign(targetUrl);
-    notification.close();
-  };
-}
-
-export function safeTargetUrl(value?: string): string | null {
-  if (!value || typeof window === "undefined") return null;
-  try {
-    const url = new URL(value, window.location.origin);
-    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
-  } catch {
-    return null;
-  }
 }
 
 function createMessaging(): Messaging {
