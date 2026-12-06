@@ -82,11 +82,11 @@ export function useTodos() {
     return groups;
   }, [tasks]);
 
-  async function addTask(draft: TaskDraft) {
+  async function addTask(draft: TaskDraft, reminderSettings?: { enabled: boolean; offsetMinutes: number }) {
     const created = await mutationQueue.enqueue(() => commit(
         apiJson<Task>("/api/v1/todos", {
           method: "POST",
-          body: JSON.stringify(draft),
+          body: JSON.stringify({ ...draft, ...(reminderSettings ? { reminderSettings } : {}) }),
         }),
       )).catch(() => undefined);
     if (created) {

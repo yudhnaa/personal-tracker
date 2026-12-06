@@ -74,15 +74,8 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
         ...(googleReminder && taskDraft.googleCalendarConnectionId && taskDraft.googleCalendarId && (taskDraft.startAt || taskDraft.dueDate)
           ? { googleEventPayload: withTaskGoogleReminder(taskDraft.googleEventPayload, googleReminder) }
           : {}),
-      });
-      if (!created) return "failed";
-      try {
-        await persistCreatedReminder(reminder, created.id);
-        return "saved";
-      } catch {
-        setDetailTaskId(created.id);
-        return "partial";
-      }
+      }, { enabled: reminder.enabled, offsetMinutes: reminder.offsetMinutes ?? 10 });
+      return created ? "saved" : "failed";
     } else {
       const created = await googleCalendar.createEvent({
         title: draft.title,
