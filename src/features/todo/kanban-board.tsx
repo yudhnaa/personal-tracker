@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   DndContext,
@@ -22,7 +22,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarClock, Check, ListChecks, Plus } from "lucide-react";
+import { CalendarClock, Check, ChevronLeft, ChevronRight, GripVertical, ListChecks, Plus } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { compareDatesAsc, dueState, formatShortDate, isOverdueByDays } from "../../lib/date";
 import {
@@ -68,7 +68,12 @@ export function KanbanBoard({
   onOpen,
   onAddTask,
 }: KanbanBoardProps) {
+  const dndId = useId();
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [mobileStatus, setMobileStatus] = useState<TaskStatus>("todo");
+  const [moveNotice, setMoveNotice] = useState("");
+  const locale = useLocale();
+  const t = messages[locale].features.todo;
 
   // Filter out tasks overdue by 3 days or more on the Kanban board and sort ascending by date
   const { visibleByStatus, hiddenTasks, taskMap } = useMemo(() => {
@@ -185,18 +190,46 @@ export function KanbanBoard({
     persist(next);
   }
 
+  function moveTask(taskId: string, to: TaskStatus) {
+    const current = columnsFromStatus(visibleByStatus);
+    const from = TASK_STATUSES.find((status) => current[status].includes(taskId));
+    if (!from || from === to) return;
+    const next = { ...current, [from]: current[from].filter((id) => id !== taskId), [to]: [...current[to], taskId] };
+    persist(next);
+    setMoveNotice(locale === "vi" ? `Đã chuyển sang ${t.columns[to]}` : `Moved to ${t.columns[to]}`);
+  }
+
   const activeTask = activeId ? taskMap.get(activeId) : null;
 
   return (
     <DndContext
+      id={dndId}
       sensors={sensors}
-      collisionDetection={closestCorners}
+      collisionDetection={(args) => closestCorners({
+        ...args,
+        droppableContainers: args.droppableContainers.filter((container) => {
+          const rect = args.droppableRects.get(container.id);
+          return rect && rect.width > 0 && rect.height > 0;
+        }),
+      })}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div className="flex h-full gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-x-visible sm:pb-0">
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        <div className="flex shrink-0 gap-1 overflow-x-auto rounded-xl bg-surface-sunken p-1 sm:hidden" role="group" aria-label={locale === "vi" ? "Trạng thái công việc" : "Task status"}>
+          {TASK_STATUSES.map((status) => (
+            <button key={status} type="button" aria-pressed={mobileStatus === status} onClick={() => setMobileStatus(status)}
+              className={cn("flex min-h-10 min-w-max flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors", mobileStatus === status ? "bg-surface text-ink shadow-xs" : "text-ink-faint hover:text-ink")}>
+              <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STATUS_META[status].dot)} aria-hidden="true" />
+              <span>{t.columns[status]}</span>
+              <span className="text-[10px] tabular-nums opacity-60">{visibleColumns[status].length}</span>
+            </button>
+          ))}
+        </div>
+        <span className="sr-only" role="status">{moveNotice}</span>
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {TASK_STATUSES.map((status) => (
           <Column
             key={status}
@@ -205,8 +238,11 @@ export function KanbanBoard({
             taskMap={taskMap}
             onOpen={onOpen}
             onAddTask={onAddTask}
+            onMove={moveTask}
+            mobileVisible={mobileStatus === status}
           />
         ))}
+        </div>
       </div>
       {typeof document !== "undefined"
         ? createPortal(
@@ -226,6 +262,8 @@ type ColumnProps = {
   taskMap: Map<string, Task>;
   onOpen: (task: Task) => void;
   onAddTask: (status: TaskStatus) => void;
+  onMove: (taskId: string, status: TaskStatus) => void;
+  mobileVisible: boolean;
 };
 
 function Column({
@@ -234,99 +272,101 @@ function Column({
   taskMap,
   onOpen,
   onAddTask,
+  onMove,
+  mobileVisible,
 }: ColumnProps) {
   const meta = STATUS_META[status];
   // The column id doubles as a droppable so empty columns still accept drops.
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const locale = useLocale();
   const t = messages[locale].features.todo;
-  const isDone = status === "done";
-
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "flex min-h-0 w-[240px] shrink-0 flex-col justify-between rounded-md bg-[#F8FAFC] dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 p-2.5 transition-colors sm:w-auto",
-        isOver && "bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-600",
-      )}
-    >
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="mb-2 flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800 px-1 pb-2">
-          <div className="flex items-center gap-1.5">
-            <span className={cn("h-2 w-2 rounded-full", meta.dot)} />
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t.columns[status]}</span>
-          </div>
-          <span
-            className={cn(
-              "text-[11px] font-mono font-medium px-1.5 py-0.5 rounded border",
-              isDone
-                ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/60 dark:border-emerald-800"
-                : "text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-800 border-slate-200/60 dark:border-slate-700"
-            )}
-          >
-            {ids.length}
+    <section ref={setNodeRef} aria-label={t.columns[status]}
+      className={cn("min-h-0 min-w-0 flex-col rounded-xl border border-surface-muted bg-surface-sunken/60 p-2.5 transition-colors",
+        mobileVisible ? "flex" : "hidden sm:flex",
+        isOver && "border-accent/50 bg-accent-soft/60 ring-1 ring-accent/20")}>
+      <header className="mb-2 flex shrink-0 items-center justify-end gap-2 px-1 sm:justify-between">
+        <h3 className="hidden min-w-0 items-center gap-2 text-xs font-semibold text-ink sm:flex">
+          <span className={cn("h-2 w-2 shrink-0 rounded-full", meta.dot)} />
+          <span>{t.columns[status]}</span>
+          <span className="rounded-md bg-surface px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-ink-faint">{ids.length}</span>
+        </h3>
+        <button type="button" onClick={() => onAddTask(status)} aria-label={`${t.addTask} · ${t.columns[status]}`}
+          className="group inline-flex min-h-11 shrink-0 items-center rounded-lg py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-surface-muted bg-surface px-2 text-[11px] font-medium text-ink-soft group-hover:border-accent/40 group-hover:text-accent-ink">
+            <Plus size={13} aria-hidden="true" />{locale === "vi" ? "Thêm" : "Add"}
           </span>
+        </button>
+      </header>
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain pb-1 custom-scrollbar">
+          {ids.length ? ids.map((id) => {
+            const task = taskMap.get(id);
+            return task ? <SortableTaskCard key={id} task={task} onClick={() => onOpen(task)} onMove={onMove} /> : null;
+          }) : (
+            <div className="flex min-h-36 flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-surface-muted px-3 text-center">
+              <ListChecks size={22} className="mb-2 text-ink-faint/50" aria-hidden="true" />
+              <p className="text-xs font-medium text-ink-faint">{locale === "vi" ? "Chưa có công việc" : "No tasks yet"}</p>
+            </div>
+          )}
         </div>
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <div className="flex min-h-[220px] flex-1 flex-col gap-2 overflow-y-auto pr-0.5 custom-scrollbar">
-            {ids.map((id) => {
-              const task = taskMap.get(id);
-              return task ? (
-                <SortableTaskCard
-                  key={id}
-                  task={task}
-                  onClick={() => onOpen(task)}
-                />
-              ) : null;
-            })}
-          </div>
-        </SortableContext>
-      </div>
-      <button
-        type="button"
-        onClick={() => onAddTask(status)}
-        className="mt-2 flex w-full shrink-0 items-center justify-center gap-1 rounded-md border border-dashed border-slate-300 dark:border-slate-700 py-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 transition-colors hover:border-slate-400 dark:hover:border-slate-600 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
-      >
-        <Plus size={14} className="shrink-0" />
-        <span>{t.addTask}</span>
-      </button>
-    </div>
+      </SortableContext>
+    </section>
   );
 }
 
 function SortableTaskCard({
-  task,
-  onClick,
+  task, onClick, onMove,
 }: {
   task: Task;
   onClick: () => void;
+  onMove: (id: string, status: TaskStatus) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: task.id });
+  const locale = useLocale();
+  const t = messages[locale].features.todo;
+  const statusIndex = TASK_STATUSES.indexOf(task.status);
+  const previousStatus = TASK_STATUSES[statusIndex - 1];
+  const nextStatus = TASK_STATUSES[statusIndex + 1];
   return (
-    <div
-      ref={setNodeRef}
+    <article ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      {...attributes}
-      {...listeners}
-      onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={task.title}
-      className={cn(
-        "group w-full cursor-grab rounded-md bg-white dark:bg-slate-800 p-3 text-left border border-slate-200 dark:border-slate-700 shadow-2xs transition-all",
-        "hover:border-slate-300 dark:hover:border-slate-600 hover:ring-1 hover:ring-slate-200 dark:hover:ring-slate-700 active:cursor-grabbing",
-        isDragging && "opacity-40",
-      )}
-    >
-      <TaskCardBody task={task} />
-    </div>
+      className={cn("group relative shrink-0 rounded-xl border border-surface-muted bg-surface shadow-2xs transition-colors hover:border-accent/30", isDragging && "opacity-35")}>
+      <button type="button" onClick={onClick} aria-label={task.title}
+        className={cn("block min-h-11 w-full min-w-0 rounded-xl p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent", task.googleEventId ? "sm:pr-14" : "sm:pr-9")}>
+        <TaskCardBody task={task} />
+      </button>
+      <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners}
+        aria-label={`${locale === "vi" ? "Kéo để di chuyển" : "Drag to move"}: ${task.title}`}
+        className="absolute right-1 top-1 hidden h-9 w-7 touch-none cursor-grab items-center justify-center rounded-lg text-ink-faint/60 hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:cursor-grabbing sm:inline-flex">
+        <GripVertical size={15} aria-hidden="true" />
+      </button>
+      {task.googleEventId && <CalendarClock size={13} className="pointer-events-none absolute right-9 top-3 hidden text-sky-600 dark:text-sky-400 sm:block" aria-label={t.calendar.googleEvent} />}
+      <div className="flex items-center justify-between gap-2 border-t border-surface-muted/70 px-3 py-1 sm:hidden">
+        <button type="button" disabled={!previousStatus || isDragging}
+          onClick={() => { if (previousStatus) onMove(task.id, previousStatus); }}
+          aria-label={previousStatus
+            ? `${locale === "vi" ? "Chuyển về" : "Move back to"} ${t.columns[previousStatus]}: ${task.title}`
+            : (locale === "vi" ? "Đã ở trạng thái đầu tiên" : "Already at the first status")}
+          className="inline-flex min-h-9 min-w-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-slate-600 transition-colors enabled:hover:bg-surface-muted enabled:hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:text-slate-300 dark:text-slate-300 dark:enabled:hover:text-slate-100 dark:disabled:text-slate-600">
+          <ChevronLeft size={14} className="shrink-0" aria-hidden="true" />
+          <span>{previousStatus ? t.columns[previousStatus] : locale === "vi" ? "Lùi" : "Back"}</span>
+        </button>
+        {task.googleEventId && <CalendarClock size={13} className="shrink-0 text-sky-600 dark:text-sky-400" aria-label={t.calendar.googleEvent} />}
+        <button type="button" disabled={!nextStatus || isDragging}
+          onClick={() => { if (nextStatus) onMove(task.id, nextStatus); }}
+          aria-label={nextStatus
+            ? `${locale === "vi" ? "Chuyển sang" : "Move forward to"} ${t.columns[nextStatus]}: ${task.title}`
+            : (locale === "vi" ? "Đã ở trạng thái cuối cùng" : "Already at the final status")}
+          className="inline-flex min-h-9 min-w-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-900 transition-colors enabled:hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-default disabled:text-slate-300 dark:text-slate-100 dark:disabled:text-slate-600">
+          <span className="inline-flex h-7 items-center gap-1">
+            <span>{nextStatus ? t.columns[nextStatus] : locale === "vi" ? "Tiếp" : "Next"}</span>
+            <ChevronRight size={14} className="shrink-0" aria-hidden="true" />
+          </span>
+        </button>
+      </div>
+    </article>
   );
 }
 
@@ -341,7 +381,7 @@ function TaskCardBody({ task, overlay }: { task: Task; overlay?: boolean }) {
       <div className="flex items-start justify-between gap-1">
         <p
           className={cn(
-            "text-xs font-semibold leading-snug",
+            "min-w-0 break-words text-sm font-medium leading-relaxed sm:text-xs",
             isDone
               ? "text-slate-400 dark:text-slate-500 line-through group-hover:text-slate-500 dark:group-hover:text-slate-400"
               : "text-slate-800 dark:text-slate-100 group-hover:text-slate-900 dark:group-hover:text-white"
@@ -356,7 +396,7 @@ function TaskCardBody({ task, overlay }: { task: Task; overlay?: boolean }) {
         )}
       </div>
       {task.description && !isDone ? (
-        <p className="mt-1 line-clamp-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
+        <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-ink-faint">
           {task.description}
         </p>
       ) : null}
@@ -395,7 +435,7 @@ function TaskCardBody({ task, overlay }: { task: Task; overlay?: boolean }) {
 
   if (overlay) {
     return (
-      <div className="w-[200px] cursor-grabbing rounded-md bg-white dark:bg-slate-800 p-3 text-left border border-slate-300 dark:border-slate-600 shadow-md">
+      <div className="w-[240px] cursor-grabbing rounded-xl border border-accent/30 bg-surface p-3 text-left shadow-lg">
         {content}
       </div>
     );

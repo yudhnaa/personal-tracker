@@ -144,7 +144,7 @@ export function TodoCard({ className, googleCalendar, editMode, onHide }: TodoCa
             title={t.addTask}
             className={cn(
               "h-7 w-7 items-center justify-center bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 rounded-md shadow-xs transition-colors",
-              activeView === "calendar" ? "hidden sm:inline-flex" : "inline-flex",
+              "hidden sm:inline-flex",
             )}
           >
             <Plus size={14} aria-hidden="true" />
