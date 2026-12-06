@@ -44,6 +44,7 @@ export function CalendarView({
 	const locale = useLocale();
 	const t = messages[locale].features.todo;
 	const [dayView, setDayView] = useState<string | null>(null);
+	const [selectedDay, setSelectedDay] = useState(todayIso);
 	const [convertingDay, setConvertingDay] = useState<string | null>(null);
 
 	function getSpanDates(
@@ -155,13 +156,22 @@ export function CalendarView({
 	}, [cells, setVisibleRange]);
 
 	function shift(delta: number) {
-		setCursor(({ year, month }) => {
-			const next = new Date(year, month + delta, 1);
-			return { year: next.getFullYear(), month: next.getMonth() };
-		});
+		const next = new Date(cursor.year, cursor.month + delta, 1);
+		const day = Math.min(new Date(selectedDay + "T00:00:00").getDate(), new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate());
+		setCursor({ year: next.getFullYear(), month: next.getMonth() });
+		setSelectedDay(toIsoDate(new Date(next.getFullYear(), next.getMonth(), day)));
 	}
 
 	const today = todayIso();
+	function selectMobileDay(iso: string) {
+		setSelectedDay(iso);
+		const date = new Date(iso + "T00:00:00");
+		if (date.getMonth() !== cursor.month || date.getFullYear() !== cursor.year) {
+			setCursor({ year: date.getFullYear(), month: date.getMonth() });
+		}
+		setBannerMessage(null);
+	}
+	const mobileItems = buildDayItems(byDate.get(selectedDay) ?? [], eventsByDate.get(selectedDay) ?? []);
 
 	const dayItemsInView = useMemo(
 		() => buildDayItems(
@@ -202,14 +212,15 @@ export function CalendarView({
 	const countEvents = dayEventsInView.length;
 	const countTasks = allDayItems.filter((i) => i.kind === "task").length;
 
-	async function convertAllDayEvents() {
-		if (!dayView || !onConvertEvent || dayEventsInView.length === 0 || convertingDay) {
+	async function convertAllDayEvents(date = dayView) {
+		const events = date ? (eventsByDate.get(date) ?? []) : [];
+		if (!date || !onConvertEvent || events.length === 0 || convertingDay) {
 			showToast(t.calendar.noEventsToConvert);
 			return;
 		}
-		setConvertingDay(dayView);
+		setConvertingDay(date);
 		try {
-			await Promise.all(dayEventsInView.map((event) => onConvertEvent(event)));
+			await Promise.all(events.map((event) => onConvertEvent(event)));
 			showToast(t.calendar.allEventsConverted);
 		} finally {
 			setConvertingDay(null);
@@ -224,8 +235,8 @@ export function CalendarView({
 
 	return (
 		<>
-			<div className="flex h-full flex-col">
-				<div className="mb-3 flex items-center justify-between">
+			<div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain sm:overflow-visible">
+				<div className="mb-3 flex shrink-0 items-center justify-between gap-2">
 					<h3 className="text-sm font-semibold text-ink">
 						{t.calendar.months[cursor.month]} {cursor.year}
 					</h3>
@@ -233,6 +244,8 @@ export function CalendarView({
 						{googleConnected ? (
 							<IconButton
 								aria-label={t.calendar.syncNow}
+								disabled={googleCalendar.syncing}
+								className="h-11 w-11 sm:h-9 sm:w-9"
 								title={t.calendar.syncNow}
 								onClick={() => void googleCalendar.syncNow()}
 							>
@@ -244,12 +257,14 @@ export function CalendarView({
 						) : null}
 						<IconButton
 							aria-label={t.calendar.prevMonth}
+							className="h-11 w-11 sm:h-9 sm:w-9"
 							onClick={() => shift(-1)}
 						>
 							<ChevronLeft size={18} />
 						</IconButton>
 						<IconButton
 							aria-label={t.calendar.nextMonth}
+							className="h-11 w-11 sm:h-9 sm:w-9"
 							onClick={() => shift(1)}
 						>
 							<ChevronRight size={18} />
@@ -257,7 +272,7 @@ export function CalendarView({
 					</div>
 				</div>
 
-				<div className="mb-1.5 grid grid-cols-7 gap-2">
+				<div className="mb-1.5 grid shrink-0 grid-cols-7 gap-1 sm:gap-2">
 					{t.calendar.weekdays.map((d, index) => (
 						<div
 							key={index}
@@ -268,7 +283,42 @@ export function CalendarView({
 					))}
 				</div>
 
-				<div className="grid min-h-0 flex-1 auto-rows-[minmax(88px,1fr)] grid-cols-7 gap-2 overflow-y-auto">
+				<div className="grid shrink-0 grid-cols-7 gap-1 sm:hidden" aria-label={t.calendar.months[cursor.month]} data-mobile-calendar="month">
+					{cells.map((cell) => {
+						const tasks = byDate.get(cell.iso) ?? [];
+						const events = eventsByDate.get(cell.iso) ?? [];
+						const count = tasks.length + events.length;
+						return (
+							<button key={cell.iso} type="button" onClick={() => selectMobileDay(cell.iso)}
+								aria-pressed={selectedDay === cell.iso}
+								aria-current={cell.iso === today ? "date" : undefined}
+								aria-label={`${formatFullDate(cell.iso, locale)}, ${count} ${locale === "vi" ? "mục" : "items"}`}
+								className={cn("flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+									selectedDay === cell.iso ? "bg-accent-strong font-semibold text-white" : cell.iso === today ? "bg-accent-soft font-semibold text-accent-ink" : cell.inMonth ? "text-ink hover:bg-surface-muted" : "text-ink-faint/50 hover:bg-surface-muted")}>
+								<span>{cell.day}</span>
+								<span className="flex h-1 items-center gap-0.5" aria-hidden="true">
+									{tasks.length > 0 && <span className={cn("h-1 w-1 rounded-full", selectedDay === cell.iso ? "bg-white" : "bg-emerald-600 dark:bg-emerald-400")} />}
+									{events.length > 0 && <span className={cn("h-1 w-1 rounded-full", selectedDay === cell.iso ? "bg-white/60" : "bg-sky-500")} />}
+								</span>
+							</button>
+						);
+					})}
+				</div>
+				<div className="mb-2 mt-1 flex shrink-0 items-center justify-between gap-2 sm:hidden">
+					<div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-faint">
+						<span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />{t.calendar.filterTasks}</span>
+						<span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" />{t.calendar.filterEvents}</span>
+					</div>
+					<button type="button" onClick={() => selectMobileDay(today)} className="min-h-10 shrink-0 rounded-lg px-2 text-xs font-semibold text-accent-ink hover:bg-accent-soft">{t.calendar.today}</button>
+				</div>
+				<div className="shrink-0 sm:hidden">
+					<MobileDayAgenda date={selectedDay} items={mobileItems} locale={locale}
+						onOpenTask={onOpenTask} onOpenEvent={onOpenEvent} onCreate={() => onCreateOn(selectedDay)}
+						onToggleTaskStatus={onToggleTaskStatus} onConvertEvent={onConvertEvent ? handleConvertSingle : undefined}
+						onConvertAll={onConvertEvent ? () => void convertAllDayEvents(selectedDay) : undefined}
+						converting={convertingDay !== null} banner={bannerMessage} />
+				</div>
+				<div className="hidden min-h-0 flex-1 auto-rows-[minmax(88px,1fr)] grid-cols-7 gap-2 overflow-y-auto sm:grid">
 					{cells.map((cell) => {
 						const dayTasks = byDate.get(cell.iso) ?? [];
 						const dayEvents = eventsByDate.get(cell.iso) ?? [];
@@ -591,6 +641,110 @@ export function CalendarView({
 				</div>
 			</Modal>
 		</>
+	);
+}
+
+function MobileDayAgenda({
+	date, items, locale, onOpenTask, onOpenEvent, onCreate, onToggleTaskStatus, onConvertEvent, onConvertAll, converting, banner,
+}: {
+	date: string;
+	items: DayItem[];
+	locale: Locale;
+	onOpenTask: (task: Task) => void;
+	onOpenEvent: (event: GoogleCalendarEvent) => void;
+	onCreate: () => void;
+	onToggleTaskStatus?: (id: string, done: boolean) => void;
+	onConvertEvent?: (event: GoogleCalendarEvent) => void | Promise<void>;
+	onConvertAll?: () => void;
+	converting: boolean;
+	banner: string | null;
+}) {
+	const [filter, setFilter] = useState<"all" | "task" | "event">("all");
+	const t = messages[locale].features.todo;
+	const vi = locale === "vi";
+	const selected = new Date(date + "T00:00:00");
+	const counts = { all: items.length, task: items.filter((i) => i.kind === "task").length, event: items.filter((i) => i.kind === "event").length };
+	const itemTime = (item: DayItem) => {
+		const value = item.kind === "event" ? item.event.start : item.task.startAt;
+		const allDay = item.kind === "event" ? item.event.allDay : item.task.allDay;
+		if (allDay) return Number.NEGATIVE_INFINITY;
+		if (!value) return Number.POSITIVE_INFINITY;
+		const timestamp = new Date(value).getTime();
+		return Number.isNaN(timestamp) ? Number.POSITIVE_INFINITY : timestamp;
+	};
+	const filtered = items.filter((item) => filter === "all" || item.kind === filter)
+		.sort((a, b) => itemTime(a) - itemTime(b));
+	const emptyMessage = vi
+		? filter === "task" ? "Không có công việc trong ngày này." : filter === "event" ? "Không có sự kiện trong ngày này." : "Chưa có lịch trong ngày này."
+		: filter === "task" ? "No tasks for this day." : filter === "event" ? "No events for this day." : "Nothing planned for this day.";
+	const filters = [{ key: "all", label: t.calendar.filterAll }, { key: "task", label: t.calendar.filterTasks }, { key: "event", label: t.calendar.filterEvents }] as const;
+	const time = (value: string) => new Intl.DateTimeFormat(vi ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+
+	return (
+		<section className="border-t border-surface-muted pt-4" aria-label={vi ? "Lịch trong ngày" : "Daily agenda"} data-mobile-calendar="agenda">
+			<div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+				<div className="min-w-0">
+					<p className="mb-0.5 text-xs text-ink-faint">{t.calendar.weekdayFullNames[selected.getDay()]}</p>
+					<h4 className="text-base font-semibold tracking-tight text-ink">{new Intl.DateTimeFormat(vi ? "vi-VN" : "en-US", { day: "numeric", month: "long" }).format(selected)}</h4>
+				</div>
+				<button type="button" onClick={onCreate} className="group inline-flex min-h-11 shrink-0 items-center rounded-lg py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+					<span className="inline-flex h-8 items-center gap-1 rounded-lg bg-accent-strong px-2.5 text-[11px] font-medium text-white transition-opacity group-hover:opacity-90">
+						<Plus size={14} aria-hidden="true" />{vi ? "Thêm mới" : "Add new"}
+					</span>
+				</button>
+			</div>
+			<div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-surface-sunken p-1" role="group" aria-label={vi ? "Lọc lịch" : "Filter agenda"}>
+				{filters.map(({ key, label }) => (
+					<button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
+						className={cn("flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-xs font-medium transition-colors", filter === key ? "bg-surface text-ink shadow-xs" : "text-ink-faint hover:text-ink")}>
+						{label}<span className="text-[10px] tabular-nums opacity-60">{counts[key]}</span>
+					</button>
+				))}
+			</div>
+			{banner && <p role="status" className="mb-3 rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent-ink">{banner}</p>}
+			{filtered.length ? (
+				<div className="space-y-2.5">
+					{filtered.map((item) => item.kind === "task" ? (
+						<article key={`task-${item.task.id}`} className="rounded-xl border border-accent/15 bg-accent-soft/30 px-3 py-2">
+							<div className="flex items-start gap-2">
+								<label className="-ml-2 flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center">
+									<input type="checkbox" checked={item.task.status === "done"} disabled={!onToggleTaskStatus}
+										aria-label={`${vi ? "Hoàn thành" : "Complete"}: ${item.task.title}`}
+										onChange={(event) => onToggleTaskStatus?.(item.task.id, event.target.checked)}
+										className="h-[18px] w-[18px] rounded accent-emerald-700" />
+								</label>
+								<button type="button" onClick={() => onOpenTask(item.task)} className="min-h-11 min-w-0 flex-1 py-2 text-left">
+									<span className={cn("block break-words text-sm font-medium leading-relaxed text-ink", item.task.status === "done" && "text-ink-faint line-through")}>{item.task.title}</span>
+									<span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-faint">
+										{item.task.startAt && !item.task.allDay && <span className="font-medium tabular-nums">{time(item.task.startAt)}</span>}
+										<span>{t.columns[item.task.status]}</span>
+										{item.task.googleEventId && <CalendarClock size={12} aria-label={t.calendar.googleEvent} />}
+									</span>
+								</button>
+							</div>
+						</article>
+					) : (
+						<article key={`event-${item.event.connectionId}-${item.event.calendarId}-${item.event.id}`} className="rounded-xl border border-sky-200/60 bg-sky-50/60 px-3 py-2 dark:border-sky-900 dark:bg-sky-950/20">
+							<button type="button" onClick={() => onOpenEvent(item.event)} className="flex min-h-11 w-full min-w-0 items-start gap-3 py-2 text-left">
+								<CalendarClock size={18} className="mt-0.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+								<span className="min-w-0 flex-1">
+									<span className="block break-words text-sm font-medium leading-relaxed text-ink">{item.event.title}</span>
+									<span className="mt-1 block text-[11px] font-medium tabular-nums text-sky-700 dark:text-sky-300">{item.event.allDay ? t.calendar.allDay : `${time(item.event.start)} – ${time(item.event.end)}`}</span>
+									{item.event.location && <span className="mt-1 block break-words text-[11px] text-ink-faint">{item.event.location}</span>}
+								</span>
+							</button>
+							{onConvertEvent && <button type="button" disabled={converting} onClick={() => void onConvertEvent(item.event)} className="ml-[30px] inline-flex min-h-10 items-center gap-1.5 text-[11px] font-medium text-sky-700 disabled:opacity-50 dark:text-sky-300"><ListChecks size={14} />{t.calendar.convertToTask}</button>}
+						</article>
+					))}
+				</div>
+			) : (
+				<div className="rounded-xl border border-dashed border-surface-muted px-4 py-7 text-center">
+					<CalendarClock size={24} className="mx-auto mb-2 text-ink-faint/50" aria-hidden="true" />
+					<p className="text-sm text-ink-faint">{emptyMessage}</p>
+				</div>
+			)}
+			{counts.event > 0 && onConvertAll && <button type="button" disabled={converting} onClick={onConvertAll} className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-ink-faint disabled:opacity-50"><ListChecks size={15} />{t.calendar.convertAllEventsToTasks}</button>}
+		</section>
 	);
 }
 
