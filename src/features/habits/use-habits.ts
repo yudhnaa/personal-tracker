@@ -1,5 +1,6 @@
 import type { ReminderSettingsPatch } from "../notifications/reminder-settings";
-import { toIsoDate, todayIso } from "../../lib/date";
+import { todayIso } from "../../lib/date";
+import { shiftDate } from "../../lib/account-time-zone";
 import { apiJson } from "../../lib/api-client";
 import { useApiState } from "../../lib/use-api-state";
 
@@ -72,9 +73,7 @@ export function useHabits() {
 }
 
 function shiftIso(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return toIsoDate(d);
+  return shiftDate(todayIso(), days);
 }
 
 /** Consecutive completed days ending today (or yesterday if today isn't done). */
@@ -107,19 +106,14 @@ export function currentWeekDays(
   labels?: string[],
 ): Array<{ letter: string; iso: string; done: boolean; isToday: boolean }> {
   const set = new Set(done);
-  const now = new Date();
-  const day = now.getDay(); // 0 is Sunday, 1 is Monday...
-  const diffToMonday = (day + 6) % 7;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - diffToMonday);
+  const today = todayIso();
+  const day = new Date(`${today}T12:00:00Z`).getUTCDay();
+  const monday = shiftDate(today, -((day + 6) % 7));
 
   const letters = labels ?? ["M", "T", "W", "T", "F", "S", "S"];
-  const today = todayIso();
 
   return letters.map((letter, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    const iso = toIsoDate(d);
+    const iso = shiftDate(monday, i);
     return {
       letter,
       iso,

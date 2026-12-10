@@ -35,7 +35,7 @@ import { clearUserCache } from "./lib/client-cache";
 import { resolveLogoutSession } from "./lib/logout-session";
 import { CURRENT_ACCOUNT_QUERY_KEY } from "./lib/use-required-account";
 import { useNotifications } from "./features/notifications/use-notifications";
-import { useProfileTimeZoneSync } from "./lib/use-profile-time-zone-sync";
+import { useAccountTimeZone } from "./components/account-time-zone-provider";
 
 export function App({
 	accountId,
@@ -51,7 +51,7 @@ export function App({
 	const { settings, update, saveError: settingsSaveError } = useSettings(accountId);
 	const googleCalendar = useGoogleCalendar();
 	const notifications = useNotifications(accountId);
-	useProfileTimeZoneSync(accountId);
+	useAccountTimeZone();
 	const { notes, addNote, patchNote: patchStoredNote, removeNote: removeStoredNote } = useNotes(accountId);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [wallpaperAgendaOpen, setWallpaperAgendaOpen] = useState(false);

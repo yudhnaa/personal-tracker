@@ -1,3 +1,5 @@
+import { accountDate, getAccountTimeZone } from "./account-time-zone";
+
 /** Day-level date helpers shared by the todo board and calendar. */
 
 /**
@@ -13,21 +15,21 @@ export function toIsoDate(d: Date): string {
 }
 
 export function todayIso(): string {
-  return toIsoDate(new Date());
+  return accountDate();
 }
 
 /** Short Vietnamese label like "12 Th6" for chips and calendar cells. */
 export function formatShortDate(iso: string): string {
   if (!iso) return "";
-  const d = new Date(iso.includes("T") ? iso : iso + "T00:00:00");
-  if (isNaN(d.getTime())) return "";
+  if (isNaN(new Date(iso).getTime())) return "";
+  const d = new Date(accountDate(iso) + "T00:00:00");
   return `${d.getDate()} Th${d.getMonth() + 1}`;
 }
 
 /** Relative urgency used to colour due-date chips. */
 export function dueState(iso: string): "none" | "overdue" | "today" | "upcoming" {
   if (!iso) return "none";
-  const dateOnly = iso.slice(0, 10);
+  const dateOnly = accountDate(iso);
   const today = todayIso();
   if (dateOnly < today) return "overdue";
   if (dateOnly === today) return "today";
@@ -35,14 +37,13 @@ export function dueState(iso: string): "none" | "overdue" | "today" | "upcoming"
 }
 
 /** Returns true if a given due date string is overdue by at least `days` days compared to today. */
-export function isOverdueByDays(iso: string, days: number = 3): boolean {
+export function isOverdueByDays(iso: string, days: number = 3, today = todayIso(), timeZone = getAccountTimeZone()): boolean {
   if (!iso) return false;
-  const dateOnly = iso.slice(0, 10);
-  const today = todayIso();
+  const dateOnly = accountDate(iso, timeZone);
   if (dateOnly >= today) return false;
 
-  const todayMs = new Date(`${today}T00:00:00`).getTime();
-  const dueMs = new Date(`${dateOnly}T00:00:00`).getTime();
+  const todayMs = new Date(`${today}T00:00:00Z`).getTime();
+  const dueMs = new Date(`${dateOnly}T00:00:00Z`).getTime();
   const diffDays = Math.round((todayMs - dueMs) / (24 * 60 * 60 * 1000));
   return diffDays >= days;
 }

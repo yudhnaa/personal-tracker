@@ -6,9 +6,11 @@ import {
 	RefreshCw,
 	ListChecks,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { cn } from "../../lib/cn";
 import { toIsoDate, todayIso } from "../../lib/date";
+import { accountDate, getAccountTimeZone, shiftDate } from "../../lib/account-time-zone";
+import { useAccountTimeZone } from "../../components/account-time-zone-provider";
 import { IconButton } from "../../components/icon-button";
 import { Modal } from "../../components/modal";
 import { Tooltip } from "../../components/ui/tooltip";
@@ -37,8 +39,9 @@ export function CalendarView({
 	onConvertEvent,
 	onToggleTaskStatus,
 }: CalendarViewProps) {
+	const { timeZone } = useAccountTimeZone();
 	const [cursor, setCursor] = useState(() => {
-		const d = new Date();
+		const d = new Date(todayIso() + "T12:00:00");
 		return { year: d.getFullYear(), month: d.getMonth() };
 	});
 	const locale = useLocale();
@@ -47,14 +50,14 @@ export function CalendarView({
 	const [selectedDay, setSelectedDay] = useState(todayIso);
 	const [convertingDay, setConvertingDay] = useState<string | null>(null);
 
-	function getSpanDates(
+	const getSpanDates = useCallback(function getSpanDates(
 		startStr: string,
 		endStr: string | null | undefined,
 		isGoogleAllDay: boolean,
 	): string[] {
-		const startIso = calendarDateKey(startStr, isGoogleAllDay);
+		const startIso = calendarDateKey(startStr, isGoogleAllDay, timeZone);
 		if (!endStr) return [startIso];
-		const endIso = calendarDateKey(endStr, isGoogleAllDay);
+		const endIso = calendarDateKey(endStr, isGoogleAllDay, timeZone);
 		if (startIso === endIso) return [startIso];
 
 		const dates: string[] = [];
@@ -73,12 +76,12 @@ export function CalendarView({
 			current.setDate(current.getDate() + 1);
 		}
 		return dates.length > 0 ? dates : [startIso];
-	}
+	}, [timeZone]);
 
 	const byDate = useMemo(() => {
 		const map = new Map<string, Task[]>();
 		for (const t of tasks) {
-			const startStr = t.dueDate || t.startAt;
+			const startStr = t.allDay ? t.dueDate || t.startAt : t.startAt || t.dueDate;
 			if (!startStr) continue;
 			const dates = getSpanDates(startStr, t.endAt, t.allDay ?? false);
 			for (const dateKey of dates) {
@@ -88,7 +91,7 @@ export function CalendarView({
 			}
 		}
 		return map;
-	}, [tasks]);
+	}, [tasks, getSpanDates]);
 
 	const linkedEventIds = useMemo(() => {
 		const keys = new Set<string>();
@@ -141,7 +144,7 @@ export function CalendarView({
 			);
 		}
 		return map;
-	}, [googleCalendar.events, linkedEventIds, tasks]);
+	}, [googleCalendar.events, linkedEventIds, tasks, getSpanDates]);
 
 	const cells = useMemo(
 		() => buildMonthCells(cursor.year, cursor.month),
@@ -152,7 +155,8 @@ export function CalendarView({
 	useEffect(() => {
 		const first = cells[0]?.iso;
 		const last = cells[cells.length - 1]?.iso;
-		if (first && last) setVisibleRange({ start: first, end: last });
+		// The API date-only range is UTC. Pad it to include account-zone instants at either edge.
+		if (first && last) setVisibleRange({ start: shiftDate(first, -1), end: shiftDate(last, 1) });
 	}, [cells, setVisibleRange]);
 
 	function shift(delta: number) {
@@ -678,7 +682,7 @@ function MobileDayAgenda({
 		? filter === "task" ? "Không có công việc trong ngày này." : filter === "event" ? "Không có sự kiện trong ngày này." : "Chưa có lịch trong ngày này."
 		: filter === "task" ? "No tasks for this day." : filter === "event" ? "No events for this day." : "Nothing planned for this day.";
 	const filters = [{ key: "all", label: t.calendar.filterAll }, { key: "task", label: t.calendar.filterTasks }, { key: "event", label: t.calendar.filterEvents }] as const;
-	const time = (value: string) => new Intl.DateTimeFormat(vi ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+	const time = (value: string) => new Intl.DateTimeFormat(vi ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: getAccountTimeZone() }).format(new Date(value));
 
 	return (
 		<section className="border-t border-surface-muted pt-4" aria-label={vi ? "Lịch trong ngày" : "Daily agenda"} data-mobile-calendar="agenda">
@@ -850,10 +854,10 @@ function eventKey(googleAccountId: string, calendarId: string, eventId: string) 
 	return `${googleAccountId}:${calendarId}:${eventId}`;
 }
 
-function calendarDateKey(value: string, allDay: boolean) {
+function calendarDateKey(value: string, allDay: boolean, timeZone = getAccountTimeZone()) {
 	if (allDay || /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(0, 10);
 	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? value.slice(0, 10) : toIsoDate(date);
+	return Number.isNaN(date.getTime()) ? value.slice(0, 10) : accountDate(date, timeZone);
 }
 
 function eventSortKey(event: GoogleCalendarEvent) {
@@ -872,5 +876,6 @@ function formatEventTime(value: string, locale: Locale) {
 	return new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", {
 		hour: "2-digit",
 		minute: "2-digit",
+		timeZone: getAccountTimeZone(),
 	}).format(date);
 }

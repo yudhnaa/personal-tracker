@@ -1,6 +1,7 @@
 "use client";
 
 import { App } from "@/app";
+import { AccountTimeZoneProvider } from "./account-time-zone-provider";
 import { ConfirmProvider } from "./confirm-dialog";
 import { TooltipProvider } from "./ui/tooltip";
 import { type Locale } from "@/lib/i18n";
@@ -43,12 +44,14 @@ export function DashboardClient({
 			skipDelayDuration={300}
 		>
 			<ConfirmProvider>
+				<AccountTimeZoneProvider key={account.data.id} accountId={account.data.id} locale={initialLocale}>
 				<App
 					key={account.data.id}
 					accountId={account.data.id}
 					userEmail={account.data.email}
 					initialLocale={initialLocale}
 				/>
+				</AccountTimeZoneProvider>
 			</ConfirmProvider>
 		</TooltipProvider>
 	);

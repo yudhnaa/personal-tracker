@@ -3,7 +3,7 @@ import { enUS, vi } from "date-fns/locale";
 import { CalendarClock, X } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../../lib/cn";
-import { toIsoDate } from "../../lib/date";
+import { toIsoDate, todayIso } from "../../lib/date";
 import { Calendar } from "./calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Tooltip } from "./tooltip";
@@ -81,7 +81,8 @@ export function DatePicker({
 				<Calendar
 					mode="single"
 					selected={selected}
-					defaultMonth={selected}
+					today={new Date(todayIso() + "T12:00:00")}
+					defaultMonth={selected ?? new Date(todayIso() + "T12:00:00")}
 					onSelect={(d) => {
 						onChange(d ? toIsoDate(d) : "");
 						setOpen(false);

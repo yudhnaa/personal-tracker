@@ -136,16 +136,16 @@ test("closing reminder editor cannot cancel a selected change before dispatch", 
   assert.deepEqual(calls[0][2], { enabled: true, offsetMinutes: 0 });
 });
 
-test("authenticated dashboard syncs the browser IANA timezone idempotently", async () => {
+test("authenticated dashboard loads a stable account timezone without overwriting configured profiles", async () => {
   const [syncSource, appSource] = await Promise.all([
     readFile(new URL("../src/lib/use-profile-time-zone-sync.ts", import.meta.url), "utf8"),
-    readFile(new URL("../src/app.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/account-time-zone-provider.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(syncSource, /Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);
-  assert.match(syncSource, /current\.timeZone === timeZone/);
+  assert.match(syncSource, /current\.initialized !== false/);
   assert.match(syncSource, /method: "PUT"/);
-  assert.match(syncSource, /JSON\.stringify\(\{ timeZone \}\)/);
+  assert.match(syncSource, /initializeOnly: true/);
   assert.doesNotMatch(syncSource, /Notification\.requestPermission|requestPermission\(/);
   assert.match(appSource, /useProfileTimeZoneSync\(accountId\)/);
 });

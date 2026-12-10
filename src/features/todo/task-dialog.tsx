@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { format } from "date-fns";
+import { accountDate, accountDateTimeToInstant, zonedParts } from "../../lib/account-time-zone";
 import { cn } from "../../lib/cn";
 import { Modal } from "../../components/modal";
 import { TaskScheduleFields } from "./task-schedule-fields";
@@ -90,9 +90,11 @@ function TaskDialogForm({
     const now = new Date();
     let startDate = now;
     if (task?.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) {
-      const parsed = new Date(`${task.dueDate}T${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:00`);
-      if (!isNaN(parsed.getTime())) {
-        startDate = parsed;
+      try {
+        startDate = new Date(accountDateTimeToInstant(task.dueDate, zonedParts(now).time));
+      } catch {
+        // A new draft on a DST transition day starts at a valid daytime hour.
+        startDate = new Date(accountDateTimeToInstant(task.dueDate, "09:00"));
       }
     }
     const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
@@ -120,7 +122,7 @@ function TaskDialogForm({
         googleCalendarId: preferredCalendar?.id ?? "",
         startAt: startDate.toISOString(),
         endAt: endDate.toISOString(),
-        dueDate: task?.dueDate || format(startDate, "yyyy-MM-dd"),
+        dueDate: task?.dueDate || accountDate(startDate),
         status: task?.status || "todo",
       };
   });

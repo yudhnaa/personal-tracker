@@ -46,7 +46,7 @@ function getTimeZoneOffsetMs(utcMs: number, timeZone: string) {
   return asUtc - utcMs;
 }
 
-function datePartsInTimeZone(date: Date, timeZone: string) {
+export function datePartsInTimeZone(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",

@@ -1,4 +1,5 @@
 import { Moon, Sun } from "lucide-react";
+import { AccountTimeZoneSettings } from "./account-time-zone-settings";
 import { LanguageSwitcher } from "./language-switcher";
 import type { Settings } from "../lib/settings";
 import { TextField } from "./form-controls";
@@ -57,6 +58,7 @@ export function SettingsModal({
 					{vi ? "Không thể lưu cài đặt: " : "Could not save settings: "}{saveError}
 				</p> : null}
 				<section aria-label={vi ? "Chung" : "General"}>
+					<AccountTimeZoneSettings locale={locale} />
 					<div className="settings-preference">
 						<label htmlFor="settings-board-name" className="settings-label">{vi ? "Tên bảng" : "Board name"}</label>
 						<TextField id="settings-board-name" className="settings-control" value={settings.boardTitle} placeholder={t.boardTitlePlaceholder} onChange={(event) => onUpdate({ boardTitle: event.target.value })} />

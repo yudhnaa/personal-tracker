@@ -21,6 +21,7 @@
     "test:task-google-reminder": "node --test scripts/test-task-google-reminder.mjs",
     "test:notifications": "node --test scripts/test-notifications.mjs scripts/test-push-environment.mjs",
     "test:subscriptions": "node --test scripts/test-subscriptions.mjs",
+    "test:time-zones": "node --test scripts/test-time-zones.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

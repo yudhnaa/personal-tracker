@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { format } from "date-fns";
+import { accountDate, accountDateTimeToInstant, zonedParts } from "../../lib/account-time-zone";
 import { useLocale } from "../../components/locale-provider";
 import { messages } from "../../lib/i18n";
 import styles from "./task-dialog-layout.module.css";
@@ -18,16 +18,17 @@ type ScheduleFieldsProps = {
   onChange: (patch: TaskSchedulePatch) => void;
 };
 
-function datePart(value: string) {
+function datePart(value: string, allDay = false) {
+  if (allDay) return value.slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : format(date, "yyyy-MM-dd");
+  return Number.isNaN(date.getTime()) ? "" : accountDate(date);
 }
 
 function timePart(value: string) {
   if (!value.includes("T")) return "";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : format(date, "HH:mm");
+  return Number.isNaN(date.getTime()) ? "" : zonedParts(date).time;
 }
 
 /** Local date/time controls; API boundaries continue to receive ISO instants or all-day dates. */
@@ -36,12 +37,13 @@ export function TaskScheduleFields({ startAt, endAt, allDay, onChange }: Schedul
   const vi = locale === "vi";
   const t = messages[locale].features.todo.dialog;
   const [rememberedTimes, setRememberedTimes] = useState(() => ({
-    start: timePart(startAt) || "09:00",
-    end: timePart(endAt) || "10:00",
+    start: (!allDay && timePart(startAt)) || "09:00",
+    end: (!allDay && timePart(endAt)) || "10:00",
   }));
   const [adjusted, setAdjusted] = useState(false);
-  const startDate = datePart(startAt);
-  const endDate = datePart(endAt);
+  const [scheduleError, setScheduleError] = useState("");
+  const startDate = datePart(startAt, allDay);
+  const endDate = datePart(endAt, allDay);
   const startTime = allDay ? rememberedTimes.start : timePart(startAt) || rememberedTimes.start;
   const endTime = allDay ? rememberedTimes.end : timePart(endAt) || rememberedTimes.end;
 
@@ -50,14 +52,25 @@ export function TaskScheduleFields({ startAt, endAt, allDay, onChange }: Schedul
     let end = dates.end;
     let corrected = false;
     if (!nextAllDay) {
-      start = dates.start ? new Date(`${dates.start}T${times.start}`).toISOString() : "";
-      end = dates.end ? new Date(`${dates.end}T${times.end}`).toISOString() : "";
+      const resolve = (date: string, time: string, previous: string) => {
+        if (!date) return "";
+        if (!allDay && previous && datePart(previous) === date && timePart(previous) === time) return previous;
+        return accountDateTimeToInstant(date, time);
+      };
+      try {
+        start = resolve(dates.start, times.start, startAt);
+        end = resolve(dates.end, times.end, endAt);
+      } catch {
+        setScheduleError(vi ? "Giờ này không tồn tại trong múi giờ tài khoản. Hãy chọn giờ khác." : "This time does not exist in the account timezone. Choose another time.");
+        return;
+      }
       if (start && end && Date.parse(end) <= Date.parse(start)) {
         end = new Date(Date.parse(start) + 30 * 60 * 1000).toISOString();
         times = { ...times, end: timePart(end) };
         corrected = true;
       }
     }
+    setScheduleError("");
     setRememberedTimes(times);
     setAdjusted(corrected);
     onChange({ startAt: start, endAt: end, dueDate: dates.start, allDay: nextAllDay });
@@ -110,6 +123,7 @@ export function TaskScheduleFields({ startAt, endAt, allDay, onChange }: Schedul
           </div>
         ))}
       </div>
+      {scheduleError ? <p role="alert" className={styles.scheduleNotice}>{scheduleError}</p> : null}
       {adjusted ? (
         <p className={styles.scheduleNotice} role="status">
           {vi ? "Thời gian kết thúc đã được đặt sau thời gian bắt đầu 30 phút." : "End adjusted to 30 minutes after start."}

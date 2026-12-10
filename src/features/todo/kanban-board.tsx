@@ -33,6 +33,7 @@ import {
 } from "./task-types";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
+import { useAccountTimeZone } from "../../components/account-time-zone-provider";
 
 type KanbanBoardProps = {
   byStatus: Record<TaskStatus, Task[]>;
@@ -50,8 +51,8 @@ const columnsFromStatus = (byStatus: Record<TaskStatus, Task[]>): Columns =>
   ) as Columns;
 
 function compareTasksByDate(a: Task, b: Task): number {
-  const dateA = a.dueDate || a.startAt || a.endAt || "";
-  const dateB = b.dueDate || b.startAt || b.endAt || "";
+  const dateA = a.allDay ? a.dueDate : a.startAt || a.dueDate || a.endAt || "";
+  const dateB = b.allDay ? b.dueDate : b.startAt || b.dueDate || b.endAt || "";
   const cmp = compareDatesAsc(dateA, dateB);
   if (cmp !== 0) return cmp;
   return (a.createdAt || 0) - (b.createdAt || 0);
@@ -68,6 +69,7 @@ export function KanbanBoard({
   onOpen,
   onAddTask,
 }: KanbanBoardProps) {
+  const { today, timeZone } = useAccountTimeZone();
   const dndId = useId();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [mobileStatus, setMobileStatus] = useState<TaskStatus>("todo");
@@ -89,8 +91,8 @@ export function KanbanBoard({
     for (const s of TASK_STATUSES) {
       for (const t of byStatus[s]) {
         map.set(t.id, t);
-        const deadline = t.dueDate || t.endAt || "";
-        if (isOverdueByDays(deadline, 3)) {
+        const deadline = t.allDay ? t.dueDate : t.startAt || t.dueDate || t.endAt || "";
+        if (isOverdueByDays(deadline, 3, today, timeZone)) {
           hidden.push(t);
         } else {
           visible[s].push(t);
@@ -99,7 +101,7 @@ export function KanbanBoard({
       visible[s].sort(compareTasksByDate);
     }
     return { visibleByStatus: visible, hiddenTasks: hidden, taskMap: map };
-  }, [byStatus]);
+  }, [byStatus, today, timeZone]);
 
   const [columns, setColumns] = useState<Columns>(() =>
     columnsFromStatus(visibleByStatus),
@@ -373,7 +375,8 @@ function SortableTaskCard({
 /** Visual content of a task card, shared by the column items and drag overlay. */
 function TaskCardBody({ task, overlay }: { task: Task; overlay?: boolean }) {
   const isDone = task.status === "done";
-  const due = dueState(task.dueDate);
+  const displayDate = !task.allDay && task.startAt ? task.startAt : task.dueDate;
+  const due = dueState(displayDate);
   const checklistTotal = task.checklist?.length ?? 0;
   const checklistDone = task.checklist?.filter((c) => c.done).length ?? 0;
   const content = (
@@ -400,9 +403,9 @@ function TaskCardBody({ task, overlay }: { task: Task; overlay?: boolean }) {
           {task.description}
         </p>
       ) : null}
-      {!isDone && (task.dueDate || checklistTotal > 0) ? (
+      {!isDone && (displayDate || checklistTotal > 0) ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {task.dueDate ? (
+          {displayDate ? (
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium border",
@@ -412,7 +415,7 @@ function TaskCardBody({ task, overlay }: { task: Task; overlay?: boolean }) {
               )}
             >
               <CalendarClock size={11} />
-              {formatShortDate(task.dueDate)}
+              {formatShortDate(displayDate)}
             </span>
           ) : null}
           {checklistTotal > 0 ? (
