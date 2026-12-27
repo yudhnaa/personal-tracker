@@ -1,4 +1,4 @@
-import type { ResponsiveLayouts } from "react-grid-layout";
+import type { Layout, ResponsiveLayouts } from "react-grid-layout";
 
 /** The grid omits hidden children from its layout change callback. Keep their stored geometry. */
 export function preserveHiddenCardLayout(
@@ -13,4 +13,12 @@ export function preserveHiddenCardLayout(
     const hiddenItems = (previous[breakpoint] ?? []).filter((item) => hidden.has(item.i) && !visibleIds.has(item.i));
     return [breakpoint, [...items, ...hiddenItems]];
   }));
+}
+
+/**
+ * Pass only visible items to GridLayout so hiding or restoring a card changes propsLayout
+ * and forces react-grid-layout to re-read the card's stored geometry instead of falling back to 1x1.
+ */
+export function filterVisibleLayout(items: Layout, visibleIds: ReadonlySet<string>): Layout {
+  return items.filter((item) => visibleIds.has(item.i));
 }
