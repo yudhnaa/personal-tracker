@@ -30,12 +30,16 @@ import { messages, type Locale } from "./lib/i18n";
 import { useGoogleCalendar } from "./features/google-calendar/use-google-calendar";
 import { useMediaQuery } from "./lib/use-media-query";
 import { DEFAULT_SETTINGS } from "./lib/settings";
+import { preserveHiddenCardLayout } from "./lib/hidden-card-layout";
 import type { Account } from "./lib/auth-client";
 import { clearUserCache } from "./lib/client-cache";
 import { resolveLogoutSession } from "./lib/logout-session";
 import { CURRENT_ACCOUNT_QUERY_KEY } from "./lib/use-required-account";
 import { useNotifications } from "./features/notifications/use-notifications";
 import { useAccountTimeZone } from "./components/account-time-zone-provider";
+import { EmbeddedCard } from "./features/embedded/embedded-card";
+import { EmbeddedDialog, type EmbeddedDraft } from "./features/embedded/embedded-dialog";
+import type { EmbeddedModule } from "./lib/settings";
 
 export function App({
 	accountId,
@@ -48,12 +52,13 @@ export function App({
 }) {
 	const router = useRouter();
 	const queryClient = useQueryClient();
-	const { settings, update, saveError: settingsSaveError } = useSettings(accountId);
+	const { settings, update, saveError: settingsSaveError, mutateEmbeddedModule } = useSettings(accountId);
 	const googleCalendar = useGoogleCalendar();
 	const notifications = useNotifications(accountId);
 	useAccountTimeZone();
 	const { notes, addNote, patchNote: patchStoredNote, removeNote: removeStoredNote } = useNotes(accountId);
 	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [websiteDialog, setWebsiteDialog] = useState<{ id: string; module?: EmbeddedModule } | null>(null);
 	const [wallpaperAgendaOpen, setWallpaperAgendaOpen] = useState(false);
 	const [accountOpen, setAccountOpen] = useState(false);
 	const [loggingOut, setLoggingOut] = useState(false);
@@ -119,25 +124,25 @@ export function App({
 	}
 
 	const noteIds = useMemo(() => notes.map((note) => note.id), [notes]);
+	const embedIds = useMemo(() => (settings.embeddedModules ?? []).map((module) => module.id), [settings.embeddedModules]);
 	const baseLayout = editMode
 		? localLayout 
 		: (settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout);
-	const activeLayout = useMemo(() => normalizeLayoutForNotes(baseLayout, noteIds), [baseLayout, noteIds]);
+	const activeLayout = useMemo(() => normalizeLayoutForNotes(baseLayout, noteIds, embedIds), [baseLayout, noteIds, embedIds]);
 	
-	const activeHiddenCards = editMode 
-		? localHiddenCards 
-		: (settings.hiddenCards || []);
+	const activeHiddenCards = (editMode ? localHiddenCards : (settings.hiddenCards || []))
+		.filter((id) => !id.startsWith("embed:") || embedIds.includes(id));
 	
 	const hiddenCardsSet = new Set(activeHiddenCards);
 
 	const handleStartEdit = () => {
 		setEditMode(true);
-		setLocalLayout(normalizeLayoutForNotes(settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout, noteIds));
+		setLocalLayout(normalizeLayoutForNotes(settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout, noteIds, embedIds));
 		setLocalHiddenCards(settings.hiddenCards || []);
 	};
 
 	const handleSaveEdit = () => {
-		update({ layout: activeLayout, hiddenCards: localHiddenCards });
+		update({ layout: activeLayout, hiddenCards: activeHiddenCards });
 		setEditMode(false);
 	};
 
@@ -149,7 +154,7 @@ export function App({
 
 	const handleLayoutChange = (allLayouts: ResponsiveLayouts) => {
 		if (editMode) {
-			setLocalLayout(allLayouts);
+			setLocalLayout(preserveHiddenCardLayout(activeLayout, allLayouts, activeHiddenCards));
 		}
 	};
 
@@ -180,6 +185,29 @@ export function App({
 			await addNote();
 		} catch {
 			// The hook restores the server state; keep the dashboard usable.
+		}
+	};
+
+	const handleAddWebsite = () => {
+		if ((settings.embeddedModules ?? []).length >= 100) {
+			window.alert(messages[locale].features.embedded.limit);
+			return;
+		}
+		setWebsiteDialog({ id: `embed:${crypto.randomUUID()}` });
+	};
+
+	const handleSaveWebsite = async (draft: EmbeddedDraft) => {
+		if (!websiteDialog) return;
+		const embeddedModule = { id: websiteDialog.id, ...draft };
+		await mutateEmbeddedModule({ operation: websiteDialog.module ? "update" : "create", module: embeddedModule });
+		setWebsiteDialog(null);
+	};
+
+	const handleRemoveWebsite = async (moduleId: string) => {
+		try {
+			await mutateEmbeddedModule({ operation: "delete", id: moduleId });
+		} catch {
+			window.alert(messages[locale].features.embedded.saveError);
 		}
 	};
 
@@ -243,6 +271,9 @@ export function App({
 			/>
 		);
 	}
+	for (const embeddedModule of settings.embeddedModules ?? []) {
+		cards[embeddedModule.id] = <EmbeddedCard module={embeddedModule} editMode={editMode} onHide={() => handleHideCard(embeddedModule.id)} onEdit={() => setWebsiteDialog({ id: embeddedModule.id, module: embeddedModule })} onRemove={() => handleRemoveWebsite(embeddedModule.id)} />;
+	}
 
 	return (
 		<div className="min-h-screen flex flex-col bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased">
@@ -258,9 +289,12 @@ export function App({
 				onSaveEdit={handleSaveEdit}
 				onCancelEdit={handleCancelEdit}
 				hiddenCards={activeHiddenCards}
+				embeddedCardNames={Object.fromEntries((settings.embeddedModules ?? []).map((module) => [module.id, module.title]))}
 				onRestoreCard={handleRestoreCard}
 				onAddNote={handleAddNote}
 				addNoteLabel={messages[locale].features.notes.addNote}
+				onAddWebsite={handleAddWebsite}
+				addWebsiteLabel={messages[locale].features.notes.addWebsite}
 				onLogout={logout}
 				loggingOut={loggingOut}
 				logoutError={logoutError}
@@ -313,6 +347,10 @@ export function App({
 				</motion.div>
 			</main>
 
+			{websiteDialog && (
+				<EmbeddedDialog module={websiteDialog.module} onClose={() => setWebsiteDialog(null)} onSave={handleSaveWebsite} />
+			)}
+
 			<SettingsModal
 				open={settingsOpen}
 				settings={settings}
@@ -353,11 +391,12 @@ function noteCardId(noteId: string) {
 	return `note:${noteId}`;
 }
 
-function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: string[]): ResponsiveLayouts {
+function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: string[], embedIds: string[]): ResponsiveLayouts {
 	const source = layout && Object.keys(layout).length > 0 ? layout : DEFAULT_SETTINGS.layout;
 	const lg = Array.isArray(source?.lg) ? [...source.lg] : [...(DEFAULT_SETTINGS.layout?.lg ?? [])];
 	const firstNoteId = noteIds[0] ? noteCardId(noteIds[0]) : null;
 	const noteIdSet = new Set(noteIds.map(noteCardId));
+	const embedIdSet = new Set(embedIds);
 	const normalized: Layout[number][] = [];
 	let migratedFirstNote = false;
 
@@ -370,6 +409,7 @@ function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: stri
 			continue;
 		}
 		if (item.i?.startsWith?.("note:") && !noteIdSet.has(item.i)) continue;
+		if (item.i.startsWith("embed:") && !embedIdSet.has(item.i)) continue;
 		normalized.push(item);
 	}
 
@@ -378,6 +418,12 @@ function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: stri
 		if (normalized.some((item) => item.i === cardId)) continue;
 		const y = normalized.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.h ?? 8)), 0);
 		normalized.push({ i: cardId, x: 8, y, w: 4, h: 18, minW: 3, minH: 10 });
+	}
+
+	for (const id of embedIds) {
+		if (normalized.some((item) => item.i === id)) continue;
+		const y = normalized.reduce((max, item) => Math.max(max, item.y + item.h), 0);
+		normalized.push({ i: id, x: 0, y, w: 6, h: 16, minW: 3, minH: 8 });
 	}
 
 	for (const item of DEFAULT_SETTINGS.layout?.lg ?? []) {
@@ -389,7 +435,7 @@ function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: stri
 	return {
 		...source,
 		lg: normalized,
-		sm: normalizeMobileLayout(source?.sm, normalized, noteIds),
+		sm: normalizeMobileLayout(source?.sm, normalized, noteIds, embedIds),
 	};
 }
 
@@ -397,9 +443,11 @@ function normalizeMobileLayout(
 	saved: ReadonlyArray<Layout[number]> | undefined,
 	lg: Layout[number][],
 	noteIds: string[],
+	embedIds: string[],
 ): Layout[number][] {
 	const firstNoteId = noteIds[0] ? noteCardId(noteIds[0]) : null;
 	const noteIdSet = new Set(noteIds.map(noteCardId));
+	const embedIdSet = new Set(embedIds);
 	const source = (saved?.length ? saved : lg)
 		.slice()
 		.sort((left, right) => (left.y - right.y) || (left.x - right.x));
@@ -414,6 +462,7 @@ function normalizeMobileLayout(
 			migratedFirstNote = true;
 		}
 		if (id.startsWith("note:") && !noteIdSet.has(id)) continue;
+		if (id.startsWith("embed:") && !embedIdSet.has(id)) continue;
 		if (normalized.some((existing) => existing.i === id)) continue;
 		normalized.push({ ...item, i: id });
 	}

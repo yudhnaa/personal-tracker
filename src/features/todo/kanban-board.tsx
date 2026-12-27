@@ -301,7 +301,7 @@ function Column({
         </button>
       </header>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain pb-1 custom-scrollbar">
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-1 custom-scrollbar">
           {ids.length ? ids.map((id) => {
             const task = taskMap.get(id);
             return task ? <SortableTaskCard key={id} task={task} onClick={() => onOpen(task)} onMove={onMove} /> : null;

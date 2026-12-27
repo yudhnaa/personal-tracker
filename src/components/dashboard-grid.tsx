@@ -1,5 +1,6 @@
 import React from "react";
 import { GridLayout, useContainerWidth, type Layout, type ResponsiveLayouts } from "react-grid-layout";
+import { filterVisibleLayout } from "../lib/hidden-card-layout";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 
@@ -41,7 +42,14 @@ export function DashboardGrid({
 			? activeLayout
 			: [];
 
-	const safeLayout: Layout = layoutItems.map((item) => {
+	const visibleKeys = new Set<string>();
+	React.Children.forEach(children, (child) => {
+		if (React.isValidElement(child) && child.key !== null) {
+			visibleKeys.add(String(child.key));
+		}
+	});
+
+	const safeLayout: Layout = filterVisibleLayout(layoutItems, visibleKeys).map((item) => {
 		const minSize = minSizeFor(item.i);
 		return {
 			...item,

@@ -8,6 +8,7 @@ export const vi: Messages = {
 		account: "Tài khoản",
 	},
 	dashboard: {
+		moreAddOptions: "Thêm lựa chọn tạo thẻ",
 		settings: "Cài đặt",
 		wallpaperAgenda: "Lịch trên hình nền",
 		editLayout: "Sửa bố cục",
@@ -349,6 +350,7 @@ export const vi: Messages = {
 		notes: {
 			title: "Ghi chú",
 			addNote: "Thêm ghi chú",
+			addWebsite: "Nhúng website",
 			titleLabel: "Tiêu đề ghi chú",
 			wordCount: (count: number) => `${count} từ`,
 			placeholder: "Note nhanh vài dòng ở đây, tự động lưu lại...",
@@ -357,8 +359,28 @@ export const vi: Messages = {
 			deleteMessage: "Ghi chú này sẽ bị xoá vĩnh viễn.",
 			deleteConfirm: "Xoá",
 		},
+		embedded: {
+			saving: "Đang lưu…",
+			floating: "Website đang mở trong cửa sổ nổi.",
+			returnToDashboard: "Trở về dashboard",
+			saveError: "Không thể lưu website. Vui lòng thử lại.",
+			add: "Nhúng website",
+			edit: "Sửa website",
+			name: "Tên",
+			namePlaceholder: "Dùng tên miền của website",
+			url: "Đường dẫn website",
+			invalidUrl: "Vui lòng nhập đường dẫn HTTP hoặc HTTPS hợp lệ.",
+			invalidTitle: "Tên không được dài quá 120 ký tự.",
+			limit: "Bạn có thể nhúng tối đa 100 website.",
+			cancel: "Huỷ",
+			save: "Lưu",
+			open: "Mở website trong tab mới",
+			pip: "Mở website trong cửa sổ nổi",
+			remove: "Xoá website",
+		},
 		pomodoro: {
 			title: "Pomodoro",
+			pip: "Mở đồng hồ trong cửa sổ nổi",
 			presetTooltip: (focus: number, breakMin: number) =>
 				`Tập trung ${focus} phút · Nghỉ ${breakMin} phút`,
 			stateFocus: "Tập trung",
@@ -378,6 +400,7 @@ export const vi: Messages = {
 		bookmarks: {
 			title: "Bookmark",
 			empty: "Chưa có bookmark nào",
+			editBookmark: "Sửa bookmark",
 			addBookmark: "Thêm bookmark",
 			deleteBookmark: "Xóa bookmark",
 			all: "Tất cả",
@@ -386,6 +409,7 @@ export const vi: Messages = {
 			deleteGroupMessage: 'Bookmark trong nhóm sẽ chuyển về "Không nhóm".',
 			deleteGroupConfirm: "Xoá nhóm",
 			dialog: {
+				editTitle: "Sửa bookmark",
 				title: "Lưu bookmark",
 				url: "Đường dẫn",
 				urlPlaceholder: "vd: github.com hoặc https://...",

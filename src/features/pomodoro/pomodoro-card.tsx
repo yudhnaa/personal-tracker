@@ -1,10 +1,12 @@
-import { Pause, Play, RotateCcw, SkipForward, Timer } from "lucide-react";
+import { Pause, PictureInPicture2, Play, RotateCcw, SkipForward, Timer } from "lucide-react";
+import { createPortal } from "react-dom";
 import { BentoCard } from "../../components/bento-card";
 import { Tooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/cn";
 import { usePomodoro } from "./use-pomodoro";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
+import { useDocumentPip } from "../../lib/use-document-pip";
 
 /** Pomodoro timer with fixed 25/5 and 50/10 presets and a progress ring. */
 export function PomodoroCard({
@@ -21,6 +23,7 @@ export function PomodoroCard({
   const ss = String(p.secondsLeft % 60).padStart(2, "0");
   const locale = useLocale();
   const t = messages[locale].features.pomodoro;
+  const pip = useDocumentPip();
 
   return (
     <BentoCard
@@ -31,6 +34,8 @@ export function PomodoroCard({
       editMode={editMode}
       onHide={onHide}
       action={
+        <div className="flex items-center gap-1">
+        <button type="button" title={t.pip} aria-label={t.pip} disabled={!pip.supported} onClick={() => pip.pipWindow ? pip.close() : void pip.open(260, 180)} className="p-1.5 rounded text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><PictureInPicture2 size={14} /></button>
         <div className="inline-flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">
           {p.presets.map((preset) => (
             <button
@@ -48,9 +53,19 @@ export function PomodoroCard({
               {preset.label}
             </button>
           ))}
-        </div>
+        </div></div>
       }
     >
+      {pip.pipWindow && createPortal(
+        <div style={{ height: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }}>
+          <div style={{ fontSize: 12, opacity: 0.75 }}>{p.phase === "focus" ? t.stateFocus : t.stateBreak}</div>
+          <div style={{ fontSize: 42, fontFamily: "ui-monospace,monospace", fontVariantNumeric: "tabular-nums" }}>{mm}:{ss}</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" onClick={p.toggle} style={{ padding: "7px 14px", border: 0, borderRadius: 6, background: "#f8fafc", color: "#0f172a" }}>{p.running ? t.pause : t.start}</button>
+            <button type="button" onClick={p.switchPhase} style={{ padding: "7px 10px", border: "1px solid #475569", borderRadius: 6, background: "transparent", color: "#f8fafc" }}>{t.skipTooltip}</button>
+          </div>
+        </div>, pip.pipWindow.document.body,
+      )}
       <div className="flex min-h-full flex-col items-center justify-center py-1">
         {/* Circular Dial Countdown Area */}
         <div className="relative w-40 h-40 flex items-center justify-center my-1">

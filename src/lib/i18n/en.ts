@@ -6,6 +6,7 @@ export const en = {
 		account: "Account",
 	},
 	dashboard: {
+		moreAddOptions: "More add options",
 		settings: "Settings",
 		wallpaperAgenda: "Wallpaper Agenda",
 		editLayout: "Edit layout",
@@ -344,6 +345,7 @@ export const en = {
 		notes: {
 			title: "Notes",
 			addNote: "Add note",
+			addWebsite: "Embed website",
 			titleLabel: "Note title",
 			wordCount: (count: number) =>
 				`${count} ${count === 1 ? "word" : "words"}`,
@@ -353,8 +355,28 @@ export const en = {
 			deleteMessage: "This note will be deleted permanently.",
 			deleteConfirm: "Delete",
 		},
+		embedded: {
+			saving: "Saving…",
+			floating: "Website is open in picture-in-picture.",
+			returnToDashboard: "Return to dashboard",
+			saveError: "Could not save website. Please try again.",
+			add: "Embed website",
+			edit: "Edit website",
+			name: "Name",
+			namePlaceholder: "Use website hostname",
+			url: "Website URL",
+			invalidUrl: "Enter a valid HTTP or HTTPS website URL.",
+			invalidTitle: "Name must be 120 characters or fewer.",
+			limit: "You can add up to 100 embedded websites.",
+			cancel: "Cancel",
+			save: "Save",
+			open: "Open website in new tab",
+			pip: "Open website in picture-in-picture",
+			remove: "Remove website",
+		},
 		pomodoro: {
 			title: "Pomodoro",
+			pip: "Open timer in picture-in-picture",
 			presetTooltip: (focus: number, breakMin: number) =>
 				`Focus ${focus} min · Break ${breakMin} min`,
 			stateFocus: "Focus",
@@ -375,6 +397,7 @@ export const en = {
 		bookmarks: {
 			title: "Bookmarks",
 			empty: "No bookmarks yet",
+			editBookmark: "Edit bookmark",
 			addBookmark: "Add bookmark",
 			deleteBookmark: "Delete bookmark",
 			all: "All",
@@ -384,6 +407,7 @@ export const en = {
 				'Bookmarks in this group will move to "Uncategorized".',
 			deleteGroupConfirm: "Delete group",
 			dialog: {
+				editTitle: "Edit bookmark",
 				title: "Add bookmark",
 				url: "URL",
 				urlPlaceholder: "e.g. github.com or https://...",
