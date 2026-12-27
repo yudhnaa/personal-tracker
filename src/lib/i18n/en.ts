@@ -367,10 +367,12 @@ export const en = {
 			cancel: "Cancel",
 			save: "Save",
 			open: "Open website in new tab",
+			pip: "Open website in picture-in-picture",
 			remove: "Remove website",
 		},
 		pomodoro: {
 			title: "Pomodoro",
+			pip: "Open timer in picture-in-picture",
 			presetTooltip: (focus: number, breakMin: number) =>
 				`Focus ${focus} min · Break ${breakMin} min`,
 			stateFocus: "Focus",

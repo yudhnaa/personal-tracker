@@ -371,10 +371,12 @@ export const vi: Messages = {
 			cancel: "Huỷ",
 			save: "Lưu",
 			open: "Mở website trong tab mới",
+			pip: "Mở website trong cửa sổ nổi",
 			remove: "Xoá website",
 		},
 		pomodoro: {
 			title: "Pomodoro",
+			pip: "Mở đồng hồ trong cửa sổ nổi",
 			presetTooltip: (focus: number, breakMin: number) =>
 				`Tập trung ${focus} phút · Nghỉ ${breakMin} phút`,
 			stateFocus: "Tập trung",
