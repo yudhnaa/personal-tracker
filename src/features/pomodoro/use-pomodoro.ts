@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ensureNotifyPermission, notify, playChime } from "../../lib/notify";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
+import { displaySeconds, remainingMilliseconds } from "./pomodoro-clock";
 
 export type Phase = "focus" | "break";
 
@@ -28,17 +29,26 @@ export function usePomodoro() {
   const [phase, setPhase] = useState<Phase>("focus");
   const [secondsLeft, setSecondsLeft] = useState(preset.focus * 60);
   const [running, setRunning] = useState(false);
-  const tick = useRef<number | null>(null);
+  const deadline = useRef<number | null>(null);
+  const remainingMs = useRef(preset.focus * 60_000);
 
   const total = (phase === "focus" ? preset.focus : preset.break) * 60;
 
   useEffect(() => {
     if (!running) return;
-    tick.current = window.setInterval(() => {
-      setSecondsLeft((s) => Math.max(0, s - 1));
-    }, 1000);
+    function syncClock() {
+      if (deadline.current === null) return;
+      remainingMs.current = remainingMilliseconds(deadline.current, Date.now());
+      setSecondsLeft(displaySeconds(remainingMs.current));
+    }
+    const tick = window.setInterval(syncClock, 250);
+    document.addEventListener("visibilitychange", syncClock);
+    window.addEventListener("focus", syncClock);
+    syncClock();
     return () => {
-      if (tick.current) window.clearInterval(tick.current);
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", syncClock);
+      window.removeEventListener("focus", syncClock);
     };
   }, [running]);
 
@@ -46,6 +56,7 @@ export function usePomodoro() {
   useEffect(() => {
     if (secondsLeft > 0) return;
     const timeout = window.setTimeout(() => {
+      deadline.current = null;
       setRunning(false);
       playChime();
       const next: Phase = phase === "focus" ? "break" : "focus";
@@ -55,26 +66,46 @@ export function usePomodoro() {
         notify(t.notifyBreakEndTitle, t.notifyBreakEndBody(preset.focus));
       }
       setPhase(next);
-      setSecondsLeft((next === "focus" ? preset.focus : preset.break) * 60);
+      remainingMs.current = (next === "focus" ? preset.focus : preset.break) * 60_000;
+      setSecondsLeft(displaySeconds(remainingMs.current));
     }, 0);
     return () => window.clearTimeout(timeout);
   }, [phase, preset.break, preset.focus, secondsLeft, t]);
 
+  function setDuration(seconds: number, keepRunning: boolean) {
+    remainingMs.current = seconds * 1000;
+    deadline.current = keepRunning ? Date.now() + remainingMs.current : null;
+    setSecondsLeft(seconds);
+  }
+
   function switchTo(next: Phase) {
     setPhase(next);
-    setSecondsLeft((next === "focus" ? preset.focus : preset.break) * 60);
+    setDuration((next === "focus" ? preset.focus : preset.break) * 60, running);
   }
 
   function selectPreset(next: Preset) {
     setPresetId(next.id);
     setRunning(false);
     setPhase("focus");
-    setSecondsLeft(next.focus * 60);
+    setDuration(next.focus * 60, false);
   }
 
   function reset() {
     setRunning(false);
-    setSecondsLeft(total);
+    setDuration(total, false);
+  }
+
+  function toggle() {
+    ensureNotifyPermission();
+    if (deadline.current !== null) {
+      remainingMs.current = remainingMilliseconds(deadline.current, Date.now());
+      deadline.current = null;
+      setSecondsLeft(displaySeconds(remainingMs.current));
+      setRunning(false);
+    } else if (remainingMs.current > 0) {
+      deadline.current = Date.now() + remainingMs.current;
+      setRunning(true);
+    }
   }
 
   return {
@@ -85,10 +116,7 @@ export function usePomodoro() {
     total,
     running,
     progress: 1 - secondsLeft / total,
-    toggle: () => {
-      ensureNotifyPermission();
-      setRunning((r) => !r);
-    },
+    toggle,
     reset,
     selectPreset,
     switchPhase: () => switchTo(phase === "focus" ? "break" : "focus"),
