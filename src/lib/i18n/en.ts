@@ -356,6 +356,8 @@ export const en = {
 			deleteConfirm: "Delete",
 		},
 		embedded: {
+			floating: "Website is open in picture-in-picture.",
+			returnToDashboard: "Return to dashboard",
 			saveError: "Could not save website. Please try again.",
 			add: "Embed website",
 			edit: "Edit website",

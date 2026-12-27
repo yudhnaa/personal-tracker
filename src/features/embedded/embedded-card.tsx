@@ -19,10 +19,20 @@ export function EmbeddedCard({ module, editMode, onHide, onEdit, onRemove }: { m
 			<button type="button" title={t.remove} aria-label={t.remove} onClick={onRemove} className="p-1.5 rounded text-slate-500 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800"><X size={14} /></button>
 		</div>
 	}>
-		<iframe src={module.url} title={module.title} className="h-full w-full rounded-md border-0 bg-white" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="fullscreen" />
-		{pip.pipWindow && createPortal(
-			<iframe src={module.url} title={module.title} style={{ width: "100vw", height: "100vh", border: 0, background: "white" }} referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="fullscreen" />,
-			pip.pipWindow.document.body,
+		{pip.pipWindow ? (
+			<>
+				<div className="flex h-full flex-col items-center justify-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+					<PictureInPicture2 size={24} />
+					<p>{t.floating}</p>
+					<button type="button" onClick={pip.close} className="rounded-md border border-slate-200 dark:border-slate-700 px-3 py-1.5">{t.returnToDashboard}</button>
+				</div>
+				{createPortal(
+					<iframe src={module.url} title={module.title} style={{ width: "100vw", height: "100vh", border: 0, background: "white", display: "block" }} referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="fullscreen" />,
+					pip.pipWindow.document.body,
+				)}
+			</>
+		) : (
+			<iframe src={module.url} title={module.title} className="h-full w-full rounded-md border-0 bg-white" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="fullscreen" />
 		)}
 	</BentoCard>;
 }
