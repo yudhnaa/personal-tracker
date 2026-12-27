@@ -4,6 +4,8 @@ import type { ResponsiveLayouts } from "react-grid-layout";
 
 export type ThemeMode = "light" | "dark";
 
+export type EmbeddedModule = { id: string; title: string; url: string };
+
 export type Settings = {
   boardTitle: string;
   theme: ThemeMode;
@@ -15,6 +17,7 @@ export type Settings = {
   archiveDays: number;
   layout: ResponsiveLayouts | null;
   hiddenCards: string[];
+  embeddedModules: EmbeddedModule[];
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
     ],
   },
   hiddenCards: [],
+  embeddedModules: [],
 };
 
 /** Choices for the manual "purge old done tasks" action (Settings). */

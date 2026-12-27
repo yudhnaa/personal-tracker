@@ -8,6 +8,7 @@ export const vi: Messages = {
 		account: "Tài khoản",
 	},
 	dashboard: {
+		moreAddOptions: "Thêm lựa chọn tạo thẻ",
 		settings: "Cài đặt",
 		wallpaperAgenda: "Lịch trên hình nền",
 		editLayout: "Sửa bố cục",
@@ -349,6 +350,7 @@ export const vi: Messages = {
 		notes: {
 			title: "Ghi chú",
 			addNote: "Thêm ghi chú",
+			addWebsite: "Nhúng website",
 			titleLabel: "Tiêu đề ghi chú",
 			wordCount: (count: number) => `${count} từ`,
 			placeholder: "Note nhanh vài dòng ở đây, tự động lưu lại...",
@@ -356,6 +358,20 @@ export const vi: Messages = {
 			deleteTitle: (title: string) => `Xoá "${title}"?`,
 			deleteMessage: "Ghi chú này sẽ bị xoá vĩnh viễn.",
 			deleteConfirm: "Xoá",
+		},
+		embedded: {
+			add: "Nhúng website",
+			edit: "Sửa website",
+			name: "Tên",
+			namePlaceholder: "Dùng tên miền của website",
+			url: "Đường dẫn website",
+			invalidUrl: "Vui lòng nhập đường dẫn HTTP hoặc HTTPS hợp lệ.",
+			invalidTitle: "Tên không được dài quá 120 ký tự.",
+			limit: "Bạn có thể nhúng tối đa 100 website.",
+			cancel: "Huỷ",
+			save: "Lưu",
+			open: "Mở website trong tab mới",
+			remove: "Xoá website",
 		},
 		pomodoro: {
 			title: "Pomodoro",

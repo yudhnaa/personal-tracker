@@ -6,6 +6,7 @@ export const en = {
 		account: "Account",
 	},
 	dashboard: {
+		moreAddOptions: "More add options",
 		settings: "Settings",
 		wallpaperAgenda: "Wallpaper Agenda",
 		editLayout: "Edit layout",
@@ -344,6 +345,7 @@ export const en = {
 		notes: {
 			title: "Notes",
 			addNote: "Add note",
+			addWebsite: "Embed website",
 			titleLabel: "Note title",
 			wordCount: (count: number) =>
 				`${count} ${count === 1 ? "word" : "words"}`,
@@ -352,6 +354,20 @@ export const en = {
 			deleteTitle: (title: string) => `Delete "${title}"?`,
 			deleteMessage: "This note will be deleted permanently.",
 			deleteConfirm: "Delete",
+		},
+		embedded: {
+			add: "Embed website",
+			edit: "Edit website",
+			name: "Name",
+			namePlaceholder: "Use website hostname",
+			url: "Website URL",
+			invalidUrl: "Enter a valid HTTP or HTTPS website URL.",
+			invalidTitle: "Name must be 120 characters or fewer.",
+			limit: "You can add up to 100 embedded websites.",
+			cancel: "Cancel",
+			save: "Save",
+			open: "Open website in new tab",
+			remove: "Remove website",
 		},
 		pomodoro: {
 			title: "Pomodoro",

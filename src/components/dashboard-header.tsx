@@ -8,6 +8,7 @@ import {
 	Plus,
 	ChevronDown,
 	Image as ImageIcon,
+	Globe,
 } from "lucide-react";
 import { messages, type Locale } from "@/lib/i18n";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -27,6 +28,8 @@ type DashboardHeaderProps = {
 	onRestoreCard: (id: string) => void;
 	onAddNote: () => void;
 	addNoteLabel: string;
+	onAddWebsite: () => void;
+	addWebsiteLabel: string;
 	onLogout: () => void;
 	loggingOut: boolean;
 	logoutError: string;
@@ -50,6 +53,8 @@ export function DashboardHeader({
 	onRestoreCard,
 	onAddNote,
 	addNoteLabel,
+	onAddWebsite,
+	addWebsiteLabel,
 	onLogout,
 	loggingOut,
 	logoutError,
@@ -84,16 +89,43 @@ export function DashboardHeader({
 
 				{/* Right Actions: Add Note, Hidden Cards, Profile Dropdown */}
 				<div className="flex items-center gap-2.5">
-					<button
-						type="button"
-						onClick={onAddNote}
-						aria-label={addNoteLabel}
-						title={addNoteLabel}
-						className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-600 border border-slate-200 dark:border-slate-700 rounded-md transition-colors shadow-2xs"
-					>
-						<Plus size={14} className="text-slate-500 dark:text-slate-400" />
-						<span className="hidden sm:inline">{addNoteLabel}</span>
-					</button>
+					<Popover>
+						<div className="inline-flex items-stretch rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 shadow-2xs">
+							<button
+								type="button"
+								onClick={onAddNote}
+								aria-label={addNoteLabel}
+								title={addNoteLabel}
+								className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-l-md hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 dark:active:bg-slate-600 transition-colors"
+							>
+								<Plus size={14} className="text-slate-500 dark:text-slate-400" />
+								<span className="hidden sm:inline">{addNoteLabel}</span>
+							</button>
+							<PopoverTrigger asChild>
+								<button
+									type="button"
+									aria-label={t.dashboard.moreAddOptions}
+									title={t.dashboard.moreAddOptions}
+									className="inline-flex items-center justify-center px-2 border-l border-slate-200 dark:border-slate-700 rounded-r-md hover:bg-slate-50 dark:hover:bg-slate-700 data-[state=open]:bg-slate-100 dark:data-[state=open]:bg-slate-700 transition-colors"
+								>
+									<ChevronDown size={14} className="text-slate-500 dark:text-slate-400" />
+								</button>
+							</PopoverTrigger>
+						</div>
+						<PopoverContent align="end" className="w-44 p-1.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-lg text-xs">
+							<PopoverClose asChild>
+								<button
+									type="button"
+									disabled={editMode}
+									onClick={onAddWebsite}
+									className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-left"
+								>
+									<Globe size={15} className="text-slate-500 dark:text-slate-400" />
+									<span>{addWebsiteLabel}</span>
+								</button>
+							</PopoverClose>
+						</PopoverContent>
+					</Popover>
 
 					{hiddenCards.length > 0 && (
 						<Popover>
@@ -120,7 +152,7 @@ export function DashboardHeader({
 											onClick={() => onRestoreCard(id)}
 											className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
 										>
-											<span className="truncate">{id.startsWith("note:") ? cardNames.notes : cardNames[id] || id}</span>
+											<span className="truncate">{id.startsWith("note:") ? cardNames.notes : id.startsWith("embed:") ? addWebsiteLabel : cardNames[id] || id}</span>
 											<Plus size={13} className="text-slate-400" />
 										</button>
 									))}

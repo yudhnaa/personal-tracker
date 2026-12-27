@@ -36,6 +36,9 @@ import { resolveLogoutSession } from "./lib/logout-session";
 import { CURRENT_ACCOUNT_QUERY_KEY } from "./lib/use-required-account";
 import { useNotifications } from "./features/notifications/use-notifications";
 import { useAccountTimeZone } from "./components/account-time-zone-provider";
+import { EmbeddedCard } from "./features/embedded/embedded-card";
+import { EmbeddedDialog, type EmbeddedDraft } from "./features/embedded/embedded-dialog";
+import type { EmbeddedModule } from "./lib/settings";
 
 export function App({
 	accountId,
@@ -54,6 +57,7 @@ export function App({
 	useAccountTimeZone();
 	const { notes, addNote, patchNote: patchStoredNote, removeNote: removeStoredNote } = useNotes(accountId);
 	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [websiteDialog, setWebsiteDialog] = useState<EmbeddedModule | "new" | null>(null);
 	const [wallpaperAgendaOpen, setWallpaperAgendaOpen] = useState(false);
 	const [accountOpen, setAccountOpen] = useState(false);
 	const [loggingOut, setLoggingOut] = useState(false);
@@ -183,6 +187,34 @@ export function App({
 		}
 	};
 
+	const handleAddWebsite = () => {
+		if ((settings.embeddedModules ?? []).length >= 100) {
+			window.alert(messages[locale].features.embedded.limit);
+			return;
+		}
+		setWebsiteDialog("new");
+	};
+
+	const handleSaveWebsite = (draft: EmbeddedDraft) => {
+		if (!websiteDialog) return;
+		const modules = settings.embeddedModules ?? [];
+		if (websiteDialog !== "new") {
+			update({ embeddedModules: modules.map((module) => module.id === websiteDialog.id ? { ...module, ...draft } : module) });
+		} else {
+			const module: EmbeddedModule = { id: `embed:${crypto.randomUUID()}`, ...draft };
+			const lg = activeLayout.lg ?? [];
+			const y = lg.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.h ?? 8)), 0);
+			const layout = { ...activeLayout, lg: [...lg, { i: module.id, x: 0, y, w: 6, h: 16, minW: 3, minH: 8 }] };
+			update({ embeddedModules: [...modules, module], layout });
+		}
+		setWebsiteDialog(null);
+	};
+
+	const handleRemoveWebsite = (moduleId: string) => {
+		const nextLayout = Object.fromEntries(Object.entries(activeLayout).map(([key, items]) => [key, items?.filter((item) => item.i !== moduleId)])) as ResponsiveLayouts;
+		update({ embeddedModules: (settings.embeddedModules ?? []).filter((module) => module.id !== moduleId), layout: nextLayout, hiddenCards: (settings.hiddenCards ?? []).filter((id) => id !== moduleId) });
+	};
+
 	const patchNote = useCallback((id: string, patch: { title?: string; text?: string }) => {
 		patchStoredNote(id, patch);
 	}, [patchStoredNote]);
@@ -243,6 +275,9 @@ export function App({
 			/>
 		);
 	}
+	for (const module of settings.embeddedModules ?? []) {
+		cards[module.id] = <EmbeddedCard module={module} editMode={editMode} onHide={() => handleHideCard(module.id)} onEdit={() => setWebsiteDialog(module)} onRemove={() => handleRemoveWebsite(module.id)} />;
+	}
 
 	return (
 		<div className="min-h-screen flex flex-col bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased">
@@ -261,6 +296,8 @@ export function App({
 				onRestoreCard={handleRestoreCard}
 				onAddNote={handleAddNote}
 				addNoteLabel={messages[locale].features.notes.addNote}
+				onAddWebsite={handleAddWebsite}
+				addWebsiteLabel={messages[locale].features.notes.addWebsite}
 				onLogout={logout}
 				loggingOut={loggingOut}
 				logoutError={logoutError}
@@ -312,6 +349,10 @@ export function App({
 					</DashboardGrid>
 				</motion.div>
 			</main>
+
+			{websiteDialog && (
+				<EmbeddedDialog module={websiteDialog === "new" ? undefined : websiteDialog} onClose={() => setWebsiteDialog(null)} onSave={handleSaveWebsite} />
+			)}
 
 			<SettingsModal
 				open={settingsOpen}
