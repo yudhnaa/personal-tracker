@@ -356,6 +356,7 @@ export const en = {
 			deleteConfirm: "Delete",
 		},
 		embedded: {
+			saveError: "Could not save website. Please try again.",
 			add: "Embed website",
 			edit: "Edit website",
 			name: "Name",

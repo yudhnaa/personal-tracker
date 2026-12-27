@@ -51,7 +51,7 @@ export function App({
 }) {
 	const router = useRouter();
 	const queryClient = useQueryClient();
-	const { settings, update, saveError: settingsSaveError } = useSettings(accountId);
+	const { settings, update, saveError: settingsSaveError, mutateEmbeddedModule } = useSettings(accountId);
 	const googleCalendar = useGoogleCalendar();
 	const notifications = useNotifications(accountId);
 	useAccountTimeZone();
@@ -123,10 +123,11 @@ export function App({
 	}
 
 	const noteIds = useMemo(() => notes.map((note) => note.id), [notes]);
+	const embedIds = useMemo(() => (settings.embeddedModules ?? []).map((module) => module.id), [settings.embeddedModules]);
 	const baseLayout = editMode
 		? localLayout 
 		: (settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout);
-	const activeLayout = useMemo(() => normalizeLayoutForNotes(baseLayout, noteIds), [baseLayout, noteIds]);
+	const activeLayout = useMemo(() => normalizeLayoutForNotes(baseLayout, noteIds, embedIds), [baseLayout, noteIds, embedIds]);
 	
 	const activeHiddenCards = editMode 
 		? localHiddenCards 
@@ -136,7 +137,7 @@ export function App({
 
 	const handleStartEdit = () => {
 		setEditMode(true);
-		setLocalLayout(normalizeLayoutForNotes(settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout, noteIds));
+		setLocalLayout(normalizeLayoutForNotes(settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout, noteIds, embedIds));
 		setLocalHiddenCards(settings.hiddenCards || []);
 	};
 
@@ -195,24 +196,25 @@ export function App({
 		setWebsiteDialog("new");
 	};
 
-	const handleSaveWebsite = (draft: EmbeddedDraft) => {
+	const handleSaveWebsite = async (draft: EmbeddedDraft) => {
 		if (!websiteDialog) return;
-		const modules = settings.embeddedModules ?? [];
-		if (websiteDialog !== "new") {
-			update({ embeddedModules: modules.map((module) => module.id === websiteDialog.id ? { ...module, ...draft } : module) });
-		} else {
-			const module: EmbeddedModule = { id: `embed:${crypto.randomUUID()}`, ...draft };
-			const lg = activeLayout.lg ?? [];
-			const y = lg.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.h ?? 8)), 0);
-			const layout = { ...activeLayout, lg: [...lg, { i: module.id, x: 0, y, w: 6, h: 16, minW: 3, minH: 8 }] };
-			update({ embeddedModules: [...modules, module], layout });
+		try {
+			const module = websiteDialog === "new"
+				? { id: `embed:${crypto.randomUUID()}`, ...draft }
+				: { ...websiteDialog, ...draft };
+			await mutateEmbeddedModule({ operation: websiteDialog === "new" ? "create" : "update", module });
+			setWebsiteDialog(null);
+		} catch {
+			window.alert(messages[locale].features.embedded.saveError);
 		}
-		setWebsiteDialog(null);
 	};
 
-	const handleRemoveWebsite = (moduleId: string) => {
-		const nextLayout = Object.fromEntries(Object.entries(activeLayout).map(([key, items]) => [key, items?.filter((item) => item.i !== moduleId)])) as ResponsiveLayouts;
-		update({ embeddedModules: (settings.embeddedModules ?? []).filter((module) => module.id !== moduleId), layout: nextLayout, hiddenCards: (settings.hiddenCards ?? []).filter((id) => id !== moduleId) });
+	const handleRemoveWebsite = async (moduleId: string) => {
+		try {
+			await mutateEmbeddedModule({ operation: "delete", id: moduleId });
+		} catch {
+			window.alert(messages[locale].features.embedded.saveError);
+		}
 	};
 
 	const patchNote = useCallback((id: string, patch: { title?: string; text?: string }) => {
@@ -394,11 +396,12 @@ function noteCardId(noteId: string) {
 	return `note:${noteId}`;
 }
 
-function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: string[]): ResponsiveLayouts {
+function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: string[], embedIds: string[]): ResponsiveLayouts {
 	const source = layout && Object.keys(layout).length > 0 ? layout : DEFAULT_SETTINGS.layout;
 	const lg = Array.isArray(source?.lg) ? [...source.lg] : [...(DEFAULT_SETTINGS.layout?.lg ?? [])];
 	const firstNoteId = noteIds[0] ? noteCardId(noteIds[0]) : null;
 	const noteIdSet = new Set(noteIds.map(noteCardId));
+	const embedIdSet = new Set(embedIds);
 	const normalized: Layout[number][] = [];
 	let migratedFirstNote = false;
 
@@ -411,6 +414,7 @@ function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: stri
 			continue;
 		}
 		if (item.i?.startsWith?.("note:") && !noteIdSet.has(item.i)) continue;
+		if (item.i.startsWith("embed:") && !embedIdSet.has(item.i)) continue;
 		normalized.push(item);
 	}
 
@@ -419,6 +423,12 @@ function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: stri
 		if (normalized.some((item) => item.i === cardId)) continue;
 		const y = normalized.reduce((max, item) => Math.max(max, (item.y ?? 0) + (item.h ?? 8)), 0);
 		normalized.push({ i: cardId, x: 8, y, w: 4, h: 18, minW: 3, minH: 10 });
+	}
+
+	for (const id of embedIds) {
+		if (normalized.some((item) => item.i === id)) continue;
+		const y = normalized.reduce((max, item) => Math.max(max, item.y + item.h), 0);
+		normalized.push({ i: id, x: 0, y, w: 6, h: 16, minW: 3, minH: 8 });
 	}
 
 	for (const item of DEFAULT_SETTINGS.layout?.lg ?? []) {
@@ -430,7 +440,7 @@ function normalizeLayoutForNotes(layout: ResponsiveLayouts | null, noteIds: stri
 	return {
 		...source,
 		lg: normalized,
-		sm: normalizeMobileLayout(source?.sm, normalized, noteIds),
+		sm: normalizeMobileLayout(source?.sm, normalized, noteIds, embedIds),
 	};
 }
 
@@ -438,9 +448,11 @@ function normalizeMobileLayout(
 	saved: ReadonlyArray<Layout[number]> | undefined,
 	lg: Layout[number][],
 	noteIds: string[],
+	embedIds: string[],
 ): Layout[number][] {
 	const firstNoteId = noteIds[0] ? noteCardId(noteIds[0]) : null;
 	const noteIdSet = new Set(noteIds.map(noteCardId));
+	const embedIdSet = new Set(embedIds);
 	const source = (saved?.length ? saved : lg)
 		.slice()
 		.sort((left, right) => (left.y - right.y) || (left.x - right.x));
@@ -455,6 +467,7 @@ function normalizeMobileLayout(
 			migratedFirstNote = true;
 		}
 		if (id.startsWith("note:") && !noteIdSet.has(id)) continue;
+		if (id.startsWith("embed:") && !embedIdSet.has(id)) continue;
 		if (normalized.some((existing) => existing.i === id)) continue;
 		normalized.push({ ...item, i: id });
 	}

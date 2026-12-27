@@ -360,6 +360,7 @@ export const vi: Messages = {
 			deleteConfirm: "Xoá",
 		},
 		embedded: {
+			saveError: "Không thể lưu website. Vui lòng thử lại.",
 			add: "Nhúng website",
 			edit: "Sửa website",
 			name: "Tên",

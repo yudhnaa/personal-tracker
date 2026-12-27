@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { apiJson } from "./api-client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { apiJson, ClientSessionChangedError } from "./api-client";
 import { captureClientCacheScope, isClientCacheScopeCurrent } from "./client-cache";
-import { applySettings, DEFAULT_SETTINGS, type Settings } from "./settings";
+import { applySettings, DEFAULT_SETTINGS, type Settings, type EmbeddedModuleMutation } from "./settings";
 import { createSettingsSync } from "./settings-sync";
 import { useApiState } from "./use-api-state";
 
@@ -11,6 +11,7 @@ export function useSettings(accountId: string) {
     "/api/v1/settings",
     DEFAULT_SETTINGS,
   );
+  const moduleMutationQueue = useRef<Promise<void>>(Promise.resolve());
   const [saveError, setSaveError] = useState<string | null>(null);
   const [clientScope] = useState(captureClientCacheScope);
   const isActiveScope = () => (
@@ -49,5 +50,26 @@ export function useSettings(accountId: string) {
     settingsSync.enqueue(patch);
   }
 
-  return { settings, update, saveError };
+  function mutateEmbeddedModule(mutation: EmbeddedModuleMutation) {
+    const task = moduleMutationQueue.current.then(async () => {
+      await settingsSync.whenIdle();
+      if (!isActiveScope()) throw new ClientSessionChangedError();
+      const saved = await apiJson<Settings>("/api/v1/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ embeddedModuleMutation: mutation }),
+      });
+      if (!isActiveScope()) throw new ClientSessionChangedError();
+      setSettings((previous) => ({
+        ...previous,
+        embeddedModules: saved.embeddedModules,
+        ...(mutation.operation === "delete" ? {
+          hiddenCards: (previous.hiddenCards ?? []).filter((id) => id !== mutation.id),
+        } : {}),
+      }));
+    });
+    moduleMutationQueue.current = task.catch(() => undefined);
+    return task;
+  }
+
+  return { settings, update, saveError, mutateEmbeddedModule };
 }
