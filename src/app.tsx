@@ -30,6 +30,7 @@ import { messages, type Locale } from "./lib/i18n";
 import { useGoogleCalendar } from "./features/google-calendar/use-google-calendar";
 import { useMediaQuery } from "./lib/use-media-query";
 import { DEFAULT_SETTINGS } from "./lib/settings";
+import { preserveHiddenCardLayout } from "./lib/hidden-card-layout";
 import type { Account } from "./lib/auth-client";
 import { clearUserCache } from "./lib/client-cache";
 import { resolveLogoutSession } from "./lib/logout-session";
@@ -129,9 +130,8 @@ export function App({
 		: (settings.layout && Object.keys(settings.layout).length > 0 ? settings.layout : DEFAULT_SETTINGS.layout);
 	const activeLayout = useMemo(() => normalizeLayoutForNotes(baseLayout, noteIds, embedIds), [baseLayout, noteIds, embedIds]);
 	
-	const activeHiddenCards = editMode 
-		? localHiddenCards 
-		: (settings.hiddenCards || []);
+	const activeHiddenCards = (editMode ? localHiddenCards : (settings.hiddenCards || []))
+		.filter((id) => !id.startsWith("embed:") || embedIds.includes(id));
 	
 	const hiddenCardsSet = new Set(activeHiddenCards);
 
@@ -142,7 +142,7 @@ export function App({
 	};
 
 	const handleSaveEdit = () => {
-		update({ layout: activeLayout, hiddenCards: localHiddenCards });
+		update({ layout: activeLayout, hiddenCards: activeHiddenCards });
 		setEditMode(false);
 	};
 
@@ -154,7 +154,7 @@ export function App({
 
 	const handleLayoutChange = (allLayouts: ResponsiveLayouts) => {
 		if (editMode) {
-			setLocalLayout(allLayouts);
+			setLocalLayout(preserveHiddenCardLayout(activeLayout, allLayouts, activeHiddenCards));
 		}
 	};
 
@@ -289,6 +289,7 @@ export function App({
 				onSaveEdit={handleSaveEdit}
 				onCancelEdit={handleCancelEdit}
 				hiddenCards={activeHiddenCards}
+				embeddedCardNames={Object.fromEntries((settings.embeddedModules ?? []).map((module) => [module.id, module.title]))}
 				onRestoreCard={handleRestoreCard}
 				onAddNote={handleAddNote}
 				addNoteLabel={messages[locale].features.notes.addNote}

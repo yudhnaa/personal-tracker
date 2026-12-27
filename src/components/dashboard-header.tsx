@@ -25,6 +25,7 @@ type DashboardHeaderProps = {
 	onSaveEdit?: () => void;
 	onCancelEdit?: () => void;
 	hiddenCards: string[];
+	embeddedCardNames: Record<string, string>;
 	onRestoreCard: (id: string) => void;
 	onAddNote: () => void;
 	addNoteLabel: string;
@@ -50,6 +51,7 @@ export function DashboardHeader({
 	editMode,
 	onStartEdit,
 	hiddenCards,
+	embeddedCardNames,
 	onRestoreCard,
 	onAddNote,
 	addNoteLabel,
@@ -152,7 +154,7 @@ export function DashboardHeader({
 											onClick={() => onRestoreCard(id)}
 											className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
 										>
-											<span className="truncate">{id.startsWith("note:") ? cardNames.notes : id.startsWith("embed:") ? addWebsiteLabel : cardNames[id] || id}</span>
+											<span className="truncate">{id.startsWith("note:") ? cardNames.notes : embeddedCardNames[id] ?? cardNames[id] ?? id}</span>
 											<Plus size={13} className="text-slate-400" />
 										</button>
 									))}
