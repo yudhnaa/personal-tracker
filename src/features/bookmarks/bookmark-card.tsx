@@ -120,36 +120,38 @@ export function BookmarkCard({
                   className="flex items-center gap-2 min-w-0 flex-1"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 shrink-0" />
-                  <span className="truncate font-medium text-slate-800 dark:text-slate-100 group-hover:text-slate-900 dark:group-hover:text-white">
+                  <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100 group-hover:text-slate-900 dark:group-hover:text-white" title={b.title}>
                     {b.title}
                   </span>
                   {b.group ? (
-                    <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                    <span className="max-w-[30%] shrink-0 truncate text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded" title={b.group}>
                       {b.group}
                     </span>
                   ) : null}
                 </a>
-                <div className="flex items-center gap-2 shrink-0 ml-2">
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                <div className="flex min-w-0 max-w-[45%] items-center ml-2">
+                  <span className="min-w-0 max-w-[24ch] truncate text-[10px] text-slate-400 dark:text-slate-500 font-mono" title={hostname(b.url)}>
                     {hostname(b.url)}
                   </span>
-                  <button
-                    type="button"
-                    aria-label={t.editBookmark}
-                    title={t.editBookmark}
-                    onClick={() => { setEditingBookmark(b); setDialogOpen(true); }}
-                    className="text-slate-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-slate-700 dark:hover:text-slate-200 transition-opacity p-0.5"
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t.deleteBookmark}
-                    onClick={() => removeBookmark(b.id)}
-                    className="text-slate-400 opacity-0 group-hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity p-0.5"
-                  >
-                    <X size={13} />
-                  </button>
+                  <div className="flex shrink-0 w-0 items-center justify-end gap-1 overflow-hidden opacity-0 group-hover:w-10 group-hover:ml-1 group-hover:opacity-100 group-focus-within:w-10 group-focus-within:ml-1 group-focus-within:opacity-100 [@media(hover:none)]:w-10 [@media(hover:none)]:ml-1 [@media(hover:none)]:opacity-100 transition-all">
+                    <button
+                      type="button"
+                      aria-label={t.editBookmark}
+                      title={t.editBookmark}
+                      onClick={() => { setEditingBookmark(b); setDialogOpen(true); }}
+                      className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors p-0.5"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t.deleteBookmark}
+                      onClick={() => removeBookmark(b.id)}
+                      className="shrink-0 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors p-0.5"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))
