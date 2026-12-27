@@ -198,8 +198,8 @@ export function App({
 
 	const handleSaveWebsite = async (draft: EmbeddedDraft) => {
 		if (!websiteDialog) return;
-		const module = { id: websiteDialog.id, ...draft };
-		await mutateEmbeddedModule({ operation: websiteDialog.module ? "update" : "create", module });
+		const embeddedModule = { id: websiteDialog.id, ...draft };
+		await mutateEmbeddedModule({ operation: websiteDialog.module ? "update" : "create", module: embeddedModule });
 		setWebsiteDialog(null);
 	};
 
@@ -271,8 +271,8 @@ export function App({
 			/>
 		);
 	}
-	for (const module of settings.embeddedModules ?? []) {
-		cards[module.id] = <EmbeddedCard module={module} editMode={editMode} onHide={() => handleHideCard(module.id)} onEdit={() => setWebsiteDialog({ id: module.id, module })} onRemove={() => handleRemoveWebsite(module.id)} />;
+	for (const embeddedModule of settings.embeddedModules ?? []) {
+		cards[embeddedModule.id] = <EmbeddedCard module={embeddedModule} editMode={editMode} onHide={() => handleHideCard(embeddedModule.id)} onEdit={() => setWebsiteDialog({ id: embeddedModule.id, module: embeddedModule })} onRemove={() => handleRemoveWebsite(embeddedModule.id)} />;
 	}
 
 	return (
