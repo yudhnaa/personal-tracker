@@ -360,6 +360,7 @@ export const vi: Messages = {
 			deleteConfirm: "Xoá",
 		},
 		embedded: {
+			saving: "Đang lưu…",
 			floating: "Website đang mở trong cửa sổ nổi.",
 			returnToDashboard: "Trở về dashboard",
 			saveError: "Không thể lưu website. Vui lòng thử lại.",

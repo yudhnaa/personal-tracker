@@ -57,7 +57,7 @@ export function App({
 	useAccountTimeZone();
 	const { notes, addNote, patchNote: patchStoredNote, removeNote: removeStoredNote } = useNotes(accountId);
 	const [settingsOpen, setSettingsOpen] = useState(false);
-	const [websiteDialog, setWebsiteDialog] = useState<EmbeddedModule | "new" | null>(null);
+	const [websiteDialog, setWebsiteDialog] = useState<{ id: string; module?: EmbeddedModule } | null>(null);
 	const [wallpaperAgendaOpen, setWallpaperAgendaOpen] = useState(false);
 	const [accountOpen, setAccountOpen] = useState(false);
 	const [loggingOut, setLoggingOut] = useState(false);
@@ -193,20 +193,14 @@ export function App({
 			window.alert(messages[locale].features.embedded.limit);
 			return;
 		}
-		setWebsiteDialog("new");
+		setWebsiteDialog({ id: `embed:${crypto.randomUUID()}` });
 	};
 
 	const handleSaveWebsite = async (draft: EmbeddedDraft) => {
 		if (!websiteDialog) return;
-		try {
-			const module = websiteDialog === "new"
-				? { id: `embed:${crypto.randomUUID()}`, ...draft }
-				: { ...websiteDialog, ...draft };
-			await mutateEmbeddedModule({ operation: websiteDialog === "new" ? "create" : "update", module });
-			setWebsiteDialog(null);
-		} catch {
-			window.alert(messages[locale].features.embedded.saveError);
-		}
+		const module = { id: websiteDialog.id, ...draft };
+		await mutateEmbeddedModule({ operation: websiteDialog.module ? "update" : "create", module });
+		setWebsiteDialog(null);
 	};
 
 	const handleRemoveWebsite = async (moduleId: string) => {
@@ -278,7 +272,7 @@ export function App({
 		);
 	}
 	for (const module of settings.embeddedModules ?? []) {
-		cards[module.id] = <EmbeddedCard module={module} editMode={editMode} onHide={() => handleHideCard(module.id)} onEdit={() => setWebsiteDialog(module)} onRemove={() => handleRemoveWebsite(module.id)} />;
+		cards[module.id] = <EmbeddedCard module={module} editMode={editMode} onHide={() => handleHideCard(module.id)} onEdit={() => setWebsiteDialog({ id: module.id, module })} onRemove={() => handleRemoveWebsite(module.id)} />;
 	}
 
 	return (
@@ -353,7 +347,7 @@ export function App({
 			</main>
 
 			{websiteDialog && (
-				<EmbeddedDialog module={websiteDialog === "new" ? undefined : websiteDialog} onClose={() => setWebsiteDialog(null)} onSave={handleSaveWebsite} />
+				<EmbeddedDialog module={websiteDialog.module} onClose={() => setWebsiteDialog(null)} onSave={handleSaveWebsite} />
 			)}
 
 			<SettingsModal

@@ -11,15 +11,17 @@ export type EmbeddedDraft = Pick<EmbeddedModule, "title" | "url">;
 export function EmbeddedDialog({ module, onClose, onSave }: {
 	module?: EmbeddedModule;
 	onClose: () => void;
-	onSave: (draft: EmbeddedDraft) => void;
+	onSave: (draft: EmbeddedDraft) => Promise<void>;
 }) {
 	const t = messages[useLocale()].features.embedded;
 	const [title, setTitle] = useState(module?.title ?? "");
 	const [url, setUrl] = useState(module?.url ?? "");
 	const [error, setError] = useState("");
+	const [saving, setSaving] = useState(false);
 
-	function submit(event: FormEvent<HTMLFormElement>) {
+	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (saving) return;
 		let parsed: URL;
 		try {
 			const input = url.trim();
@@ -39,24 +41,32 @@ export function EmbeddedDialog({ module, onClose, onSave }: {
 			setError(t.invalidTitle);
 			return;
 		}
-		onSave({ title: name, url: parsed.href });
+		setSaving(true);
+		setError("");
+		try {
+			await onSave({ title: name, url: parsed.href });
+		} catch {
+			setError(t.saveError);
+		} finally {
+			setSaving(false);
+		}
 	}
 
 	return (
-		<Modal open title={module ? t.edit : t.add} onClose={onClose}>
+		<Modal open title={module ? t.edit : t.add} onClose={() => { if (!saving) onClose(); }}>
 			<form onSubmit={submit} className="space-y-4">
 				<label className="block space-y-1.5 text-xs font-medium">
 					<span>{t.name}</span>
-					<TextField autoFocus value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} placeholder={t.namePlaceholder} className="dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700" />
+					<TextField disabled={saving} autoFocus value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} placeholder={t.namePlaceholder} className="dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700" />
 				</label>
 				<label className="block space-y-1.5 text-xs font-medium">
 					<span>{t.url}</span>
-					<TextField value={url} onChange={(event) => { setUrl(event.target.value); setError(""); }} required maxLength={2048} placeholder="https://example.com" inputMode="url" className="dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700" />
+					<TextField disabled={saving} value={url} onChange={(event) => { setUrl(event.target.value); setError(""); }} required maxLength={2048} placeholder="https://example.com" inputMode="url" className="dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700" />
 				</label>
 				{error && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{error}</p>}
 				<div className="flex justify-end gap-2 pt-2">
-					<button type="button" onClick={onClose} className="rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium">{t.cancel}</button>
-					<button type="submit" className="rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2 text-xs font-semibold">{t.save}</button>
+					<button type="button" disabled={saving} onClick={onClose} className="rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium">{t.cancel}</button>
+					<button type="submit" disabled={saving} className="rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2 text-xs font-semibold">{saving ? t.saving : t.save}</button>
 				</div>
 			</form>
 		</Modal>
