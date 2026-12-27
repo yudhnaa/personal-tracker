@@ -50,11 +50,15 @@ export function useBookmarks() {
       .catch(() => undefined);
   }
 
-  async function addBookmark(draft: BookmarkDraft): Promise<boolean> {
+  function bookmarkPayload(draft: BookmarkDraft) {
     const url = normalizeUrl(draft.url);
-    if (!url) return false;
-    const group = draft.group.trim();
-    const payload = { url, title: draft.title.trim() || titleFromUrl(url), group };
+    if (!url) return null;
+    return { url, title: draft.title.trim() || titleFromUrl(url), group: draft.group.trim() };
+  }
+
+  async function addBookmark(draft: BookmarkDraft): Promise<boolean> {
+    const payload = bookmarkPayload(draft);
+    if (!payload) return false;
     try {
       const next = await commit(
         apiJson<typeof data>("/api/v1/bookmarks", {
@@ -63,6 +67,27 @@ export function useBookmarks() {
         }),
       );
       setData(next);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function editBookmark(id: string, draft: BookmarkDraft): Promise<boolean> {
+    const payload = bookmarkPayload(draft);
+    if (!payload) return false;
+    try {
+      const updated = await commit(
+        apiJson<Bookmark>(`/api/v1/bookmarks/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        }),
+        async () => { await reload(); },
+      );
+      setData((previous) => ({
+        ...previous,
+        bookmarks: previous.bookmarks.map((bookmark) => bookmark.id === id ? updated : bookmark),
+      }));
       return true;
     } catch {
       return false;
@@ -132,6 +157,7 @@ export function useBookmarks() {
     groups,
     addGroup,
     addBookmark,
+    editBookmark,
     removeBookmark,
     removeGroup,
     renameGroup,

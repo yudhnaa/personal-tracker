@@ -396,6 +396,7 @@ export const vi: Messages = {
 		bookmarks: {
 			title: "Bookmark",
 			empty: "Chưa có bookmark nào",
+			editBookmark: "Sửa bookmark",
 			addBookmark: "Thêm bookmark",
 			deleteBookmark: "Xóa bookmark",
 			all: "Tất cả",
@@ -404,6 +405,7 @@ export const vi: Messages = {
 			deleteGroupMessage: 'Bookmark trong nhóm sẽ chuyển về "Không nhóm".',
 			deleteGroupConfirm: "Xoá nhóm",
 			dialog: {
+				editTitle: "Sửa bookmark",
 				title: "Lưu bookmark",
 				url: "Đường dẫn",
 				urlPlaceholder: "vd: github.com hoặc https://...",

@@ -5,13 +5,14 @@ import { Modal } from "../../components/modal";
 import { fetchPageTitle } from "../../lib/fetch-title";
 import { normalizeUrl, tidyTitle } from "../../lib/url";
 import { GroupPicker } from "./group-picker";
-import type { BookmarkDraft } from "./use-bookmarks";
+import type { Bookmark, BookmarkDraft } from "./use-bookmarks";
 import { messages } from "../../lib/i18n";
 import { useLocale } from "../../components/locale-provider";
 
 type BookmarkDialogProps = {
   open: boolean;
   groups: string[];
+  bookmark?: Bookmark | null;
   onClose: () => void;
   onSubmit: (draft: BookmarkDraft) => Promise<boolean>;
 };
@@ -21,21 +22,22 @@ const EMPTY: BookmarkDraft = { url: "", title: "", group: "" };
 export function BookmarkDialog({
 	...props
 }: BookmarkDialogProps) {
-	return <BookmarkDialogForm key={props.open ? "open" : "closed"} {...props} />;
+	return <BookmarkDialogForm key={props.open ? props.bookmark?.id ?? "add" : "closed"} {...props} />;
 }
 
 function BookmarkDialogForm({
   open,
   groups,
+  bookmark,
   onClose,
   onSubmit,
 }: BookmarkDialogProps) {
-  const [draft, setDraft] = useState<BookmarkDraft>(EMPTY);
+  const [draft, setDraft] = useState<BookmarkDraft>(() => bookmark ? { url: bookmark.url, title: bookmark.title, group: bookmark.group } : EMPTY);
   const [loadingTitle, setLoadingTitle] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // Stop auto-fill once the user types their own title.
-  const titleEdited = useRef(false);
+  const titleEdited = useRef(Boolean(bookmark));
   const titleRequestId = useRef(0);
   const locale = useLocale();
   const t = messages[locale].features.bookmarks.dialog;
@@ -80,7 +82,7 @@ function BookmarkDialogForm({
   }
 
   return (
-    <Modal open={open} title={t.title} onClose={onClose}>
+    <Modal open={open} title={bookmark ? t.editTitle : t.title} onClose={onClose}>
       <div className="space-y-4">
         <div>
           <FieldLabel>{t.url}</FieldLabel>

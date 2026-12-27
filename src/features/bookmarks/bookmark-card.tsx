@@ -1,4 +1,4 @@
-import { Bookmark as BookmarkIcon, Plus, Settings2, X } from "lucide-react";
+import { Bookmark as BookmarkIcon, Pencil, Plus, Settings2, X } from "lucide-react";
 import { useState } from "react";
 import { BentoCard } from "../../components/bento-card";
 import { useConfirm } from "../../components/confirm-dialog";
@@ -8,7 +8,7 @@ import { cn } from "../../lib/cn";
 import { hostname } from "../../lib/url";
 import { BookmarkDialog } from "./bookmark-dialog";
 import { GroupManagerDialog } from "./group-manager-dialog";
-import { useBookmarks } from "./use-bookmarks";
+import { useBookmarks, type Bookmark } from "./use-bookmarks";
 
 /** Bookmark tracker: favicon list with optional category filtering. */
 export function BookmarkCard({
@@ -25,12 +25,14 @@ export function BookmarkCard({
     groups,
     addGroup,
     addBookmark,
+    editBookmark,
     removeBookmark,
     removeGroup,
     renameGroup,
   } = useBookmarks();
   const [filter, setFilter] = useState<string>("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingBookmark, setEditingBookmark] = useState<Bookmark | null>(null);
   const [groupMgrOpen, setGroupMgrOpen] = useState(false);
   const confirm = useConfirm();
   const locale = useLocale();
@@ -64,7 +66,7 @@ export function BookmarkCard({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setDialogOpen(true)}
+            onClick={() => { setEditingBookmark(null); setDialogOpen(true); }}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-md transition-colors"
           >
             <Plus size={13} className="text-slate-500 dark:text-slate-400" />
@@ -133,6 +135,15 @@ export function BookmarkCard({
                   </span>
                   <button
                     type="button"
+                    aria-label={t.editBookmark}
+                    title={t.editBookmark}
+                    onClick={() => { setEditingBookmark(b); setDialogOpen(true); }}
+                    className="text-slate-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-slate-700 dark:hover:text-slate-200 transition-opacity p-0.5"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
                     aria-label={t.deleteBookmark}
                     onClick={() => removeBookmark(b.id)}
                     className="text-slate-400 opacity-0 group-hover:opacity-100 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity p-0.5"
@@ -149,8 +160,9 @@ export function BookmarkCard({
       <BookmarkDialog
         open={dialogOpen}
         groups={groups}
-        onClose={() => setDialogOpen(false)}
-        onSubmit={addBookmark}
+        bookmark={editingBookmark}
+        onClose={() => { setDialogOpen(false); setEditingBookmark(null); }}
+        onSubmit={(draft) => editingBookmark ? editBookmark(editingBookmark.id, draft) : addBookmark(draft)}
       />
 
       <GroupManagerDialog

@@ -393,6 +393,7 @@ export const en = {
 		bookmarks: {
 			title: "Bookmarks",
 			empty: "No bookmarks yet",
+			editBookmark: "Edit bookmark",
 			addBookmark: "Add bookmark",
 			deleteBookmark: "Delete bookmark",
 			all: "All",
@@ -402,6 +403,7 @@ export const en = {
 				'Bookmarks in this group will move to "Uncategorized".',
 			deleteGroupConfirm: "Delete group",
 			dialog: {
+				editTitle: "Edit bookmark",
 				title: "Add bookmark",
 				url: "URL",
 				urlPlaceholder: "e.g. github.com or https://...",
